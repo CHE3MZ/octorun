@@ -68,7 +68,8 @@ irm https://raw.githubusercontent.com/CHE3MZ/octorun/master/scripts/install/inst
 
 ## Library
 
-Full API docs are available [here](https://docs.rs/octorun)! <br>
+[![docs.rs](https://img.shields.io/docsrs/octorun?style=for-the-badge&logo=rust&logoColor=99A0A8&labelColor=373F46&label=docs.rs&color=32CA55)](https://docs.rs/octorun)
+
 If you wish to use octorun as a library in your rust project run:
 
 ```sh
