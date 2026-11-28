@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: '3'
+
+tasks:
+  platform-test-linux:
+    desc: Run linux tests via msb
+    silent: true
+    ignore_error: true
+    vars:
+      SANDBOX_VAL:
+        sh: shuf -i 0-15 -n 8 | tr -d '\n'
+      SANDBOX_STRING: octorun_test
+      SANDBOX_NAME:
+        sh: echo {{.SANDBOX_STRING}}_{{.SANDBOX_VAL}}
+    cmds:
+      - echo the sandbox name for this run will be -- {{.SANDBOX_NAME}}
+      - cmd: msb image pull alpine:latest
+      - cmd: msb create alpine:latest --name {{.SANDBOX_NAME}}
+      - cmd: echo -----------------------------------------------------------------------
+      - cmd: msb exec {{.SANDBOX_NAME}} -- uname
+      - cmd: msb exec {{.SANDBOX_NAME}} -- apk update
+      - cmd: msb exec {{.SANDBOX_NAME}} -- apk add curl sudo
+      - cmd: msb exec {{.SANDBOX_NAME}} -- curl -LsSf https://raw.githubusercontent.com/CHE3MZ/octorun/master/scripts/install/install.sh | sh
+      - cmd: msb exec {{.SANDBOX_NAME}} -- ls -la /root/.local/bin/
+      - cmd: echo -----------------------------------------------------------------------
+      - cmd: msb stop --force {{.SANDBOX_NAME}}
+      - cmd: msb rm --force {{.SANDBOX_NAME}}
+      - cmd: msb image rm alpine:latest
