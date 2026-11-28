@@ -62,6 +62,19 @@ curl -LsSf https://raw.githubusercontent.com/CHE3MZ/octorun/master/scripts/insta
 irm https://raw.githubusercontent.com/CHE3MZ/octorun/master/scripts/install/install.ps1 | iex
 ```
 
+<a href="https://docs.rs/octorun">
+  <img src="assets/library.png" alt="library" width="64" />
+</a>
+
+## Library
+
+Full API docs are available [here](https://docs.rs/octorun)! <br>
+If you wish to use octorun as a library in your rust project run:
+
+```sh
+cargo add octorun
+```
+
 # Usage
 
 <img src="assets/octocat.png" alt="notice" width="184" />
