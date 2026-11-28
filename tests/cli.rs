@@ -296,3 +296,62 @@ fn remove_deletes_a_runner_without_a_config_script() {
 
     assert!(!runner.exists());
 }
+
+fn configurable_runner_archive() -> Vec<u8> {
+    let mut encoder = GzEncoder::new(Vec::new(), Compression::fast());
+    {
+        let mut builder = tar::Builder::new(&mut encoder);
+        let files = [
+            (
+                "config.sh",
+                0o755,
+                "#!/bin/sh\nprintf '%s\\n' \"$@\" > args.txt\nexit 0\n",
+            ),
+            (
+                "config.cmd",
+                0o644,
+                "@echo off\r\n(echo %*) > args.txt\r\nexit /b 0\r\n",
+            ),
+        ];
+        for (name, mode, body) in files {
+            let data = body.as_bytes();
+            let mut header = tar::Header::new_gnu();
+            header.set_size(data.len() as u64);
+            header.set_mode(mode);
+            header.set_cksum();
+            builder.append_data(&mut header, name, data).unwrap();
+        }
+        builder.finish().unwrap();
+    }
+    encoder.finish().unwrap()
+}
+
+#[test]
+fn create_uses_a_supplied_runner_token_without_an_api_token() {
+    let dir = tempdir().unwrap();
+    let archive = dir.path().join("runner.tar.gz");
+    fs::write(&archive, configurable_runner_archive()).unwrap();
+
+    let mut cmd = Command::cargo_bin("octorun").unwrap();
+    cmd.args([
+        "-d",
+        dir.path().to_str().unwrap(),
+        "-n",
+        "demo",
+        "-r",
+        "acme/app",
+        "create",
+        "--runner-token",
+        "supplied-runner-token",
+        "-l",
+        archive.to_str().unwrap(),
+        "-p",
+        "linux-amd64",
+    ])
+    .assert()
+    .success();
+
+    let recorded = fs::read_to_string(dir.path().join("demo").join("args.txt")).unwrap();
+    assert!(recorded.contains("--token"));
+    assert!(recorded.contains("supplied-runner-token"));
+}

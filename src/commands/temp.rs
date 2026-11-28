@@ -38,7 +38,7 @@ fn run_runner(context: &Context, cli: &Cli, cancelled: &AtomicBool) -> Result<()
     let mut child = match process::spawn(&context.runner_dir) {
         Ok(child) => child,
         Err(error) => {
-            let _ = cleanup(context, cli.token.as_deref());
+            let _ = cleanup(context, cli.token.as_deref(), cli.remove_token.as_deref());
             return Err(error);
         }
     };
@@ -49,7 +49,7 @@ fn run_runner(context: &Context, cli: &Cli, cancelled: &AtomicBool) -> Result<()
         Err(error) => {
             let _ = process::stop(&context.runner_dir);
             let _ = child.wait();
-            let _ = cleanup(context, cli.token.as_deref());
+            let _ = cleanup(context, cli.token.as_deref(), cli.remove_token.as_deref());
             return Err(error);
         }
     };
@@ -71,14 +71,14 @@ fn run_runner(context: &Context, cli: &Cli, cancelled: &AtomicBool) -> Result<()
         }
     }
 
-    cleanup(context, cli.token.as_deref())
+    cleanup(context, cli.token.as_deref(), cli.remove_token.as_deref())
 }
 
-fn cleanup(context: &Context, token: Option<&str>) -> Result<()> {
+fn cleanup(context: &Context, api_token: Option<&str>, remove_token: Option<&str>) -> Result<()> {
     let dir = &context.runner_dir;
 
     if dir.join(".runner").exists()
-        && let Err(error) = deregister(dir, &context.host, &context.scope, token)
+        && let Err(error) = deregister(dir, &context.host, &context.scope, api_token, remove_token)
     {
         tracing::warn!("could not deregister runner: {error}");
     }
@@ -187,7 +187,7 @@ mod tests {
         fs::create_dir_all(&runner).unwrap();
         fs::write(runner.join("config.sh"), b"stub").unwrap();
 
-        cleanup(&context(runner.clone()), None).unwrap();
+        cleanup(&context(runner.clone()), None, None).unwrap();
 
         assert!(!runner.exists());
     }
@@ -197,7 +197,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let runner = dir.path().join("missing");
 
-        cleanup(&context(runner), None).unwrap();
+        cleanup(&context(runner), None, None).unwrap();
     }
 
     #[test]

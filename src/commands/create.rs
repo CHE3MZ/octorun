@@ -83,11 +83,24 @@ pub(crate) fn prepare(
         ephemeral,
         cancel,
         cleanup_on_error,
-        |cli, host| {
-            let tokens = resolve_tokens_with(cli.token.as_deref(), host)?;
-            Client::with_tokens(host, tokens)
-        },
+        default_client,
     )
+}
+
+/// Build the API client used to fetch the runner release.
+///
+/// When a registration token is supplied the download uses an anonymous
+/// client, since the `actions/runner` release is public.
+///
+/// # Errors
+///
+/// Returns an error if no API token can be found or the client cannot be built.
+pub(crate) fn default_client(cli: &Cli, host: &str) -> Result<Client> {
+    if super::explicit_token(cli.runner_token.as_deref()).is_some() {
+        return Client::anonymous(host);
+    }
+    let tokens = resolve_tokens_with(cli.token.as_deref(), host)?;
+    Client::with_tokens(host, tokens)
 }
 
 pub(crate) fn prepare_with(
@@ -145,7 +158,10 @@ fn prepare_runner(
     install_runner(api, args, &runner_dir, platform, cancel)?;
 
     check_cancel(cancel)?;
-    let registration_token = api.runner_token(&scope, TokenKind::Registration)?;
+    let registration_token = match super::explicit_token(cli.runner_token.as_deref()) {
+        Some(token) => token,
+        None => api.runner_token(&scope, TokenKind::Registration)?,
+    };
     check_cancel(cancel)?;
 
     let options = Options {
@@ -159,13 +175,25 @@ fn prepare_runner(
 
     if let Err(error) = config::configure(&runner_dir, &options) {
         if cleanup_on_error || cancel.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
-            cleanup_partial(&runner_dir, host, &scope, cli.token.as_deref());
+            cleanup_partial(
+                &runner_dir,
+                host,
+                &scope,
+                cli.token.as_deref(),
+                cli.remove_token.as_deref(),
+            );
         }
         return Err(error);
     }
 
     if let Err(error) = check_cancel(cancel) {
-        cleanup_partial(&runner_dir, host, &scope, cli.token.as_deref());
+        cleanup_partial(
+            &runner_dir,
+            host,
+            &scope,
+            cli.token.as_deref(),
+            cli.remove_token.as_deref(),
+        );
         return Err(error);
     }
 
@@ -231,9 +259,15 @@ fn write_gitignore(dir: &Path) -> Result<()> {
     Ok(())
 }
 
-fn cleanup_partial(dir: &Path, host: &str, scope: &Scope, token: Option<&str>) {
+fn cleanup_partial(
+    dir: &Path,
+    host: &str,
+    scope: &Scope,
+    api_token: Option<&str>,
+    remove_token: Option<&str>,
+) {
     if dir.join(".runner").exists()
-        && let Err(error) = super::deregister(dir, host, scope, token)
+        && let Err(error) = super::deregister(dir, host, scope, api_token, remove_token)
     {
         tracing::warn!("could not deregister runner: {error}");
     }
@@ -562,5 +596,43 @@ mod tests {
             fs::read_to_string(runner_dir.join(".gitignore")).unwrap(),
             "*\n"
         );
+    }
+
+    #[test]
+    fn prepares_a_runner_with_a_supplied_registration_token() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = write_archive(dir.path(), 0);
+        let cli = Cli::try_parse_from([
+            "octorun",
+            "-r",
+            "acme/app",
+            "-d",
+            dir.path().to_str().unwrap(),
+            "-n",
+            "runner",
+            "--runner-token",
+            "supplied-registration-token",
+            "create",
+            "-l",
+            archive.to_str().unwrap(),
+            "-p",
+            "linux-amd64",
+        ])
+        .unwrap();
+        let Command::Create(args) = &cli.command else {
+            panic!("expected create");
+        };
+        let args = args.clone();
+        let runner_dir = dir.path().join("runner");
+
+        let context = prepare_with(&cli, &args, false, None, true, |_, _| {
+            Client::with_base_url("http://127.0.0.1:1", "unused")
+        })
+        .unwrap();
+
+        assert_eq!(context.runner_dir, runner_dir);
+        let recorded = fs::read_to_string(runner_dir.join("args.txt")).unwrap();
+        assert!(recorded.contains("--token"));
+        assert!(recorded.contains("supplied-registration-token"));
     }
 }

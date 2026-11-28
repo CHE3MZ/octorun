@@ -24,7 +24,7 @@ pub fn run(cli: &Cli, args: &RemoveArgs) -> Result<()> {
 fn remove_with(
     cli: &Cli,
     args: &RemoveArgs,
-    deregister: impl FnOnce(&Path, &str, &Scope, Option<&str>) -> Result<()>,
+    deregister: impl FnOnce(&Path, &str, &Scope, Option<&str>, Option<&str>) -> Result<()>,
 ) -> Result<()> {
     validate_name(&cli.name)?;
     let runner_dir = runner_dir(cli);
@@ -44,7 +44,13 @@ fn remove_with(
         let host = repository.host();
         let scope = scope_for(&repository, args.org.as_deref(), args.enterprise.as_deref())?;
 
-        deregister(&runner_dir, host, &scope, cli.token.as_deref())?;
+        deregister(
+            &runner_dir,
+            host,
+            &scope,
+            cli.token.as_deref(),
+            cli.remove_token.as_deref(),
+        )?;
     } else {
         tracing::warn!(
             "no configuration script found; deleting the directory without deregistering"
@@ -122,7 +128,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (cli, args) = cli_for(dir.path());
 
-        assert!(remove_with(&cli, &args, |_, _, _, _| Ok(())).is_err());
+        assert!(remove_with(&cli, &args, |_, _, _, _, _| Ok(())).is_err());
     }
 
     #[test]
@@ -132,7 +138,7 @@ mod tests {
         fs::create_dir_all(&runner).unwrap();
         let (cli, args) = cli_for(dir.path());
 
-        remove_with(&cli, &args, |_, _, _, _| Ok(())).unwrap();
+        remove_with(&cli, &args, |_, _, _, _, _| Ok(())).unwrap();
 
         assert!(!runner.exists());
     }
@@ -149,7 +155,7 @@ mod tests {
         remove_with(
             &cli,
             &args,
-            |path: &Path, host: &str, scope: &Scope, token: Option<&str>| -> Result<()> {
+            |path: &Path, host: &str, scope: &Scope, token: Option<&str>, _| -> Result<()> {
                 called.set(true);
                 assert_eq!(path, runner.as_path());
                 assert_eq!(host, "github.com");
@@ -172,7 +178,7 @@ mod tests {
         fs::write(runner.join(script_name()), b"stub").unwrap();
         let (cli, args) = cli_for(dir.path());
 
-        let error = remove_with(&cli, &args, |_, _, _, _| -> Result<()> {
+        let error = remove_with(&cli, &args, |_, _, _, _, _| -> Result<()> {
             Err(Error::Config("nope".to_owned()))
         })
         .unwrap_err();

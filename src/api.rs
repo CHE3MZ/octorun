@@ -29,6 +29,10 @@ pub struct CreateOptions {
     pub repo: Option<String>,
     /// GitHub token (defaults to the token found automatically).
     pub token: Option<String>,
+    /// Registration token for the runner, skipping the GitHub API call.
+    pub runner_token: Option<String>,
+    /// Removal token for the runner, skipping the GitHub API call.
+    pub remove_token: Option<String>,
     /// Archive URL, archive path, or directory to install instead of downloading.
     pub location: Option<String>,
     /// Runner platform (defaults to the detected platform).
@@ -50,6 +54,8 @@ impl Default for CreateOptions {
             dir: None,
             repo: None,
             token: None,
+            runner_token: None,
+            remove_token: None,
             location: None,
             platform: None,
             labels: None,
@@ -88,6 +94,20 @@ impl CreateOptions {
     #[must_use]
     pub fn token(mut self, token: impl Into<String>) -> Self {
         self.token = Some(token.into());
+        self
+    }
+
+    /// Set the runner registration token, skipping the GitHub API call.
+    #[must_use]
+    pub fn runner_token(mut self, token: impl Into<String>) -> Self {
+        self.runner_token = Some(token.into());
+        self
+    }
+
+    /// Set the runner removal token, skipping the GitHub API call.
+    #[must_use]
+    pub fn remove_token(mut self, token: impl Into<String>) -> Self {
+        self.remove_token = Some(token.into());
         self
     }
 
@@ -152,6 +172,8 @@ impl CreateOptions {
             dir: self.dir.clone(),
             repo: self.repo.clone(),
             token: self.token.clone(),
+            runner_token: self.runner_token.clone(),
+            remove_token: self.remove_token.clone(),
             command,
         }
     }
@@ -186,10 +208,7 @@ impl Runner {
     /// Returns an error if the repository, target, or token cannot be
     /// resolved, the runner files cannot be installed, or configuration fails.
     pub fn create(options: CreateOptions) -> Result<Self> {
-        Self::create_with(options, |cli, host| {
-            let tokens = crate::github::resolve_tokens_with(cli.token.as_deref(), host)?;
-            Client::with_tokens(host, tokens)
-        })
+        Self::create_with(options, crate::commands::create::default_client)
     }
 
     pub(crate) fn create_with(
@@ -260,6 +279,8 @@ impl Runner {
             dir: self.runner_dir.parent().map(Path::to_path_buf),
             repo: self.options.repo.clone(),
             token: self.options.token.clone(),
+            runner_token: self.options.runner_token.clone(),
+            remove_token: self.options.remove_token.clone(),
             command: Command::Remove(args.clone()),
         };
         commands::remove::run(&cli, &args)
@@ -372,6 +393,8 @@ mod tests {
             .platform(RunnerPlatform::LinuxAmd64)
             .labels("self-hosted,linux")
             .token("secret")
+            .runner_token("registration")
+            .remove_token("removal")
             .enterprise("acme-inc")
             .org("acme")
             .overwrite();
@@ -382,6 +405,8 @@ mod tests {
         assert_eq!(options.platform, Some(RunnerPlatform::LinuxAmd64));
         assert_eq!(options.labels.as_deref(), Some("self-hosted,linux"));
         assert_eq!(options.token.as_deref(), Some("secret"));
+        assert_eq!(options.runner_token.as_deref(), Some("registration"));
+        assert_eq!(options.remove_token.as_deref(), Some("removal"));
         assert_eq!(options.enterprise.as_deref(), Some("acme-inc"));
         assert_eq!(options.org.as_deref(), Some("acme"));
         assert!(options.overwrite);

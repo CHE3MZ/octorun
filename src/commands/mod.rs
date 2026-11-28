@@ -41,6 +41,15 @@ pub(crate) fn validate_name(name: &str) -> Result<()> {
     Ok(())
 }
 
+/// Return a trimmed, non-empty explicit token.
+#[must_use]
+pub(crate) fn explicit_token(value: Option<&str>) -> Option<String> {
+    value
+        .map(str::trim)
+        .filter(|token| !token.is_empty())
+        .map(str::to_owned)
+}
+
 #[must_use]
 pub(crate) fn runner_dir(cli: &Cli) -> PathBuf {
     cli.dir
@@ -78,12 +87,25 @@ pub(crate) fn runner_url(host: &str, scope: &Scope) -> String {
 
 /// Deregister the runner in `dir` from GitHub.
 ///
+/// When `remove_token` is supplied it is passed straight to the configuration
+/// script, otherwise a removal token is requested through the API using
+/// `api_token`.
+///
 /// # Errors
 ///
 /// Returns an error if the token cannot be resolved or the configuration
 /// script fails.
-pub(crate) fn deregister(dir: &Path, host: &str, scope: &Scope, token: Option<&str>) -> Result<()> {
-    let tokens = resolve_tokens_with(token, host)?;
+pub(crate) fn deregister(
+    dir: &Path,
+    host: &str,
+    scope: &Scope,
+    api_token: Option<&str>,
+    remove_token: Option<&str>,
+) -> Result<()> {
+    if let Some(token) = explicit_token(remove_token) {
+        return config::remove(dir, &token);
+    }
+    let tokens = resolve_tokens_with(api_token, host)?;
     let api = Client::with_tokens(host, tokens)?;
     deregister_with(&api, dir, scope)
 }
@@ -102,7 +124,10 @@ mod tests {
 
     use clap::Parser;
 
-    use super::{deregister_with, runner_dir, runner_url, scope_for, validate_name};
+    use super::{
+        deregister, deregister_with, explicit_token, runner_dir, runner_url, scope_for,
+        validate_name,
+    };
     use crate::cli::Cli;
     use crate::error::Error;
     use crate::github::{Client, Repository, Scope};
@@ -116,6 +141,13 @@ mod tests {
             );
         }
         assert!(validate_name("actions-runner").is_ok());
+    }
+
+    #[test]
+    fn explicit_token_trims_and_ignores_empty() {
+        assert_eq!(explicit_token(Some("  value  ")), Some("value".to_owned()));
+        assert_eq!(explicit_token(Some("   ")), None);
+        assert_eq!(explicit_token(None), None);
     }
 
     #[test]
@@ -224,5 +256,44 @@ mod tests {
         assert!(args.contains("remove"));
         assert!(args.contains("--token"));
         assert!(args.contains("remove-token"));
+    }
+
+    #[test]
+    fn deregisters_with_an_explicit_removal_token() {
+        let dir = tempfile::tempdir().unwrap();
+        let script = dir.path().join(if cfg!(windows) {
+            "config.cmd"
+        } else {
+            "config.sh"
+        });
+
+        #[cfg(unix)]
+        fs::write(&script, "#!/bin/sh\nprintf '%s\\n' \"$@\" > args.txt\n").unwrap();
+        #[cfg(windows)]
+        fs::write(&script, "@echo off\r\n(echo %*) > args.txt\r\n").unwrap();
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+
+            let mut permissions = fs::metadata(&script).unwrap().permissions();
+            permissions.set_mode(0o755);
+            fs::set_permissions(&script, permissions).unwrap();
+        }
+
+        let scope = Scope::Organization("acme".to_owned());
+        deregister(
+            dir.path(),
+            "github.com",
+            &scope,
+            None,
+            Some("supplied-remove-token"),
+        )
+        .unwrap();
+
+        let args = fs::read_to_string(dir.path().join("args.txt")).unwrap();
+        assert!(args.contains("remove"));
+        assert!(args.contains("--token"));
+        assert!(args.contains("supplied-remove-token"));
     }
 }

@@ -46,6 +46,14 @@ pub struct Cli {
     #[arg(short, long, global = true, value_name = "TOKEN", display_order = 140)]
     pub token: Option<String>,
 
+    /// Registration token for the runner, instead of requesting one from the API.
+    #[arg(long, global = true, value_name = "TOKEN", display_order = 150)]
+    pub runner_token: Option<String>,
+
+    /// Removal token for the runner, instead of requesting one from the API.
+    #[arg(long, global = true, value_name = "TOKEN", display_order = 160)]
+    pub remove_token: Option<String>,
+
     /// The subcommand to execute.
     #[command(subcommand)]
     pub command: Command,
@@ -234,8 +242,25 @@ mod tests {
         assert_eq!(cli.name, "actions-runner");
         assert!(cli.repo.is_none());
         assert!(cli.token.is_none());
+        assert!(cli.runner_token.is_none());
+        assert!(cli.remove_token.is_none());
         assert!(cli.dir.is_none());
         assert!(!cli.verbose);
+    }
+
+    #[test]
+    fn runner_and_remove_tokens_parse() {
+        let cli = Cli::try_parse_from([
+            "octorun",
+            "--runner-token",
+            "runner-secret",
+            "--remove-token",
+            "remove-secret",
+            "create",
+        ])
+        .unwrap();
+        assert_eq!(cli.runner_token.as_deref(), Some("runner-secret"));
+        assert_eq!(cli.remove_token.as_deref(), Some("remove-secret"));
     }
 
     #[test]
