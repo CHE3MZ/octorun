@@ -21,8 +21,9 @@ tasks:
       - cmd: msb exec {{.SANDBOX_NAME}} -- uname
       - cmd: msb exec {{.SANDBOX_NAME}} -- apk update
       - cmd: msb exec {{.SANDBOX_NAME}} -- apk add curl sudo
-      - cmd: msb exec {{.SANDBOX_NAME}} -- curl -LsSf https://raw.githubusercontent.com/CHE3MZ/octorun/master/scripts/install/install.sh | sh
-      - cmd: msb exec {{.SANDBOX_NAME}} -- ls -la /root/.local/bin/
+      - cmd: msb exec {{.SANDBOX_NAME}} -- curl -LsSf -o /tmp/install.sh https://raw.githubusercontent.com/CHE3MZ/octorun/master/scripts/install/install.sh
+      - cmd: msb exec {{.SANDBOX_NAME}} -- sh /tmp/install.sh
+      - cmd: msb exec {{.SANDBOX_NAME}} -- /root/.local/bin/octorun --version
       - cmd: echo -----------------------------------------------------------------------
       - cmd: msb stop --force {{.SANDBOX_NAME}}
       - cmd: msb rm --force {{.SANDBOX_NAME}}
