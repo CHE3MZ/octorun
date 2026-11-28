@@ -66,8 +66,11 @@ pub enum Command {
     /// Stop a preconfigured runner.
     Stop,
 
-    /// Restart a runner started by octorun.
+    /// Restart an active runner.
     Restart(RestartArgs),
+
+    /// Monitor an active runner's logs.
+    Monitor,
 
     /// Create a temporary runner and remove it when stopped.
     Temp(TempArgs),
@@ -318,6 +321,12 @@ mod tests {
             panic!("expected restart subcommand");
         };
         assert!(args.if_running);
+    }
+
+    #[test]
+    fn monitor_parses() {
+        let cli = Cli::try_parse_from(["octorun", "monitor"]).unwrap();
+        assert!(matches!(cli.command, Command::Monitor));
     }
 
     #[test]

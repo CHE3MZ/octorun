@@ -50,6 +50,20 @@ pub fn start(dir: &Path) -> Result<u32> {
 /// cannot be spawned.
 pub fn spawn(dir: &Path) -> Result<Child> {
     let mut command = prepare_command(dir)?;
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+
+        command.process_group(0);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+
+        command.creation_flags(0x0000_0200);
+    }
+
     let log = OpenOptions::new()
         .create(true)
         .append(true)

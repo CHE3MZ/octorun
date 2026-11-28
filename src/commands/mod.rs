@@ -1,6 +1,7 @@
 //! Subcommand handlers and dispatch.
 
 pub mod create;
+pub mod monitor;
 pub mod remove;
 pub mod restart;
 pub mod start;
@@ -28,6 +29,7 @@ pub fn run(cli: &Cli) -> Result<()> {
         Command::Start(args) => start::run(cli, args),
         Command::Stop => stop::run(cli),
         Command::Restart(args) => restart::run(cli, args),
+        Command::Monitor => monitor::run(cli),
         Command::Temp(args) => temp::run(cli, args),
     }
 }
