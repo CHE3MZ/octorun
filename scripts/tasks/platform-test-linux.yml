@@ -13,18 +13,26 @@ tasks:
       SANDBOX_STRING: octorun_test
       SANDBOX_NAME:
         sh: echo {{.SANDBOX_STRING}}_{{.SANDBOX_VAL}}
+      SANDBOX_IMAGE: debian:stable-slim
+      RUNNER_TOKEN:
+        sh: octorun -r CHE3MZ/octorun token
+      REMOVAL_TOKEN:
+        sh: gh api -X POST repos/CHE3MZ/octorun/actions/runners/remove-token --jq .token
     cmds:
       - echo the sandbox name for this run will be -- {{.SANDBOX_NAME}}
-      - cmd: msb image pull alpine:latest
-      - cmd: msb create alpine:latest --name {{.SANDBOX_NAME}}
+      - cmd: msb image pull {{.SANDBOX_IMAGE}}
+      - cmd: msb create {{.SANDBOX_IMAGE}} --name {{.SANDBOX_NAME}}
       - cmd: echo -----------------------------------------------------------------------
       - cmd: msb exec {{.SANDBOX_NAME}} -- uname
-      - cmd: msb exec {{.SANDBOX_NAME}} -- apk update
-      - cmd: msb exec {{.SANDBOX_NAME}} -- apk add curl sudo
+      - cmd: msb exec {{.SANDBOX_NAME}} -- apt update
+      - cmd: msb exec {{.SANDBOX_NAME}} -- apt install -y curl sudo git ca-certificates libicu-dev libssl-dev libstdc++6
       - cmd: msb exec {{.SANDBOX_NAME}} -- curl -LsSf -o /tmp/install.sh https://raw.githubusercontent.com/CHE3MZ/octorun/master/scripts/install/install.sh
       - cmd: msb exec {{.SANDBOX_NAME}} -- sh /tmp/install.sh
       - cmd: msb exec {{.SANDBOX_NAME}} -- /root/.local/bin/octorun --version
+      - cmd: msb exec {{.SANDBOX_NAME}} -- env RUNNER_ALLOW_RUNASROOT=1 /root/.local/bin/octorun --dir /root --name {{.SANDBOX_NAME}} create --repo CHE3MZ/octorun --runner-token {{.RUNNER_TOKEN}}
+      - cmd: msb exec {{.SANDBOX_NAME}} -- sh -c "export RUNNER_ALLOW_RUNASROOT=1; /root/.local/bin/octorun --dir /root --name {{.SANDBOX_NAME}} start; sleep 5; echo '--- log after start ---'; cat /root/{{.SANDBOX_NAME}}/.octorun.log; /root/.local/bin/octorun --dir /root --name {{.SANDBOX_NAME}} restart; sleep 5; echo '--- log after restart ---'; cat /root/{{.SANDBOX_NAME}}/.octorun.log; /root/.local/bin/octorun --dir /root --name {{.SANDBOX_NAME}} stop"
+      - cmd: msb exec {{.SANDBOX_NAME}} -- env RUNNER_ALLOW_RUNASROOT=1 /root/.local/bin/octorun --dir /root --name {{.SANDBOX_NAME}} remove --repo CHE3MZ/octorun --removal-token {{.REMOVAL_TOKEN}}
       - cmd: echo -----------------------------------------------------------------------
       - cmd: msb stop --force {{.SANDBOX_NAME}}
       - cmd: msb rm --force {{.SANDBOX_NAME}}
-      - cmd: msb image rm alpine:latest
+      - cmd: msb image rm {{.SANDBOX_IMAGE}}

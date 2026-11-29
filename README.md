@@ -157,6 +157,18 @@ task build
 task ops
 ```
 
+# Code Quality and Health
+
+<img src="assets/ops.png" alt="ops" width="210" />
+
+[![CI checks](https://img.shields.io/github/actions/workflow/status/CHE3MZ/octorun/ci.yml?style=for-the-badge&logo=github&logoColor=99A0A8&labelColor=373F46&label=CI&color=32CA55)](https://github.com/CHE3MZ/octorun/actions/workflows/ci.yml)
+[![Coverage Status](https://img.shields.io/coveralls/github/CHE3MZ/octorun?style=for-the-badge&logo=coveralls&logoColor=99A0A8&labelColor=373F46&label=Coverage&color=32CA55)](https://coveralls.io/github/CHE3MZ/octorun?branch=master)
+
+Besides local testing, the project's code quality etc. is also measured in 
+cloud CI with [github actions](https://github.com/CHE3MZ/octorun/actions), the coverage is uploaded to the projects 
+[coveralls repo](https://coveralls.io/github/CHE3MZ/octorun?branch=master) on coveralls. These sort of stuff help with keeping all of the 
+changes that are made high quality and well tested with every new change.
+
 # License
 
 <img src="assets/notice.png" alt="notice" width="196" />
