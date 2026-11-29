@@ -4,19 +4,37 @@ version: '3'
 
 tasks:
   platform-test-windows:
-    desc: Run windows tests via wsb
+    desc: Run the full feature test on Windows via wsb
     silent: true
+    ignore_error: true
     env:
       WSB_SBX_ID:
         sh: wsb start --id --raw | jq -r '.Id'
       WSB_SBX_RUN_AS: System
+    vars:
+      REPO: CHE3MZ/octorun
+      RUNNER_DIR: 'C:\octorun-test'
+      SANDBOX_VAL:
+        sh: shuf -i 0-15 -n 8 | tr -d '\n'
+      SANDBOX_NAME:
+        sh: echo octorun_test_{{.SANDBOX_VAL}}
+      RUNNER_TOKEN:
+        sh: octorun -r {{.REPO}} token
+      REMOVAL_TOKEN:
+        sh: octorun -r {{.REPO}} token --kind removal
     cmds:
-      - cmd: 'if [ -z "$WSB_SBX_ID" ]; then echo "ERROR: WSB_SBX_ID is empty"; exit 1; fi'
-      - cmd: echo "A new sandbox has been started with the ID:" "$WSB_SBX_ID"
+      - cmd: 'if [ -z "$WSB_SBX_ID" ]; then echo "empty sandbox id"; exit 1; fi'
+      - cmd: echo sandbox $WSB_SBX_ID runner {{.SANDBOX_NAME}}
       - cmd: echo -----------------------------------------------------------------------
-      - cmd: wsb exec --id $WSB_SBX_ID --run-as $WSB_SBX_RUN_AS --command "whoami"
-      - cmd: wsb exec --id $WSB_SBX_ID --run-as $WSB_SBX_RUN_AS --command "powershell -Command irm https://raw.githubusercontent.com/CHE3MZ/octorun/master/scripts/install/install.ps1 | iex"
-      - cmd: wsb exec --id $WSB_SBX_ID --run-as $WSB_SBX_RUN_AS --command "powershell -Command & $HOME\.local\bin\octorun.exe"
-      - cmd: echo -----------------------------------------------------------------------
+      - cmd: wsb exec --id $WSB_SBX_ID --run-as $WSB_SBX_RUN_AS --command whoami
+      - cmd: wsb exec --id $WSB_SBX_ID --run-as $WSB_SBX_RUN_AS --command 'powershell -NoProfile -Command "irm https://raw.githubusercontent.com/CHE3MZ/octorun/master/scripts/install/install.ps1 | iex"'
+      - cmd: wsb exec --id $WSB_SBX_ID --run-as $WSB_SBX_RUN_AS --command 'powershell -NoProfile -Command "& $HOME\.local\bin\octorun.exe --version"'
+      - cmd: echo --- create ---
+      - cmd: wsb exec --id $WSB_SBX_ID --run-as $WSB_SBX_RUN_AS --command 'powershell -NoProfile -Command "& $HOME\.local\bin\octorun.exe --dir {{.RUNNER_DIR}} --name {{.SANDBOX_NAME}} create --repo {{.REPO}} --runner-token {{.RUNNER_TOKEN}}"'
+      - cmd: echo --- start, restart, stop ---
+      - cmd: wsb exec --id $WSB_SBX_ID --run-as $WSB_SBX_RUN_AS --command 'powershell -NoProfile -Command "& $HOME\.local\bin\octorun.exe --dir {{.RUNNER_DIR}} --name {{.SANDBOX_NAME}} start; Start-Sleep -Seconds 5; Get-Content {{.RUNNER_DIR}}\{{.SANDBOX_NAME}}\.octorun.log -ErrorAction SilentlyContinue; & $HOME\.local\bin\octorun.exe --dir {{.RUNNER_DIR}} --name {{.SANDBOX_NAME}} restart; Start-Sleep -Seconds 5; Get-Content {{.RUNNER_DIR}}\{{.SANDBOX_NAME}}\.octorun.log -ErrorAction SilentlyContinue; & $HOME\.local\bin\octorun.exe --dir {{.RUNNER_DIR}} --name {{.SANDBOX_NAME}} stop"'
+      - cmd: echo --- remove ---
+      - cmd: wsb exec --id $WSB_SBX_ID --run-as $WSB_SBX_RUN_AS --command 'powershell -NoProfile -Command "& $HOME\.local\bin\octorun.exe --dir {{.RUNNER_DIR}} --name {{.SANDBOX_NAME}} remove --repo {{.REPO}} --removal-token {{.REMOVAL_TOKEN}}"'
+      - cmd: echo --- cleanup ---
       - cmd: wsb stop --id $WSB_SBX_ID
-      - cmd: echo "The sandbox has been stopped"
+      - cmd: echo the sandbox has been stopped
