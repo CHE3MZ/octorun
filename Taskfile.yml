@@ -71,7 +71,7 @@ tasks:
   coverage:
     desc: Run coverage tools
     cmds:
-      - cmd: cargo llvm-cov --all-targets --all-features
+      - cmd: cargo llvm-cov nextest --all-targets --all-features
   coverage-report:
     env:
       targetdir: target
@@ -81,7 +81,7 @@ tasks:
     desc: Generate coverage report
     cmds:
       - task: clean
-      - cmd: cargo llvm-cov --all-targets --all-features --no-report
+      - cmd: cargo llvm-cov nextest --all-targets --all-features --no-report
       - cmd: rm -rf $outputdir
       - cmd: grcov $inputdir -s . -b $inputdir/debug -t html -o $outputdir
       - cmd: mv $targetdir $outputdir/$artifactsdir
@@ -94,7 +94,7 @@ tasks:
     cmds:
       - task: clean
       - cmd: mkdir -p $outputdir
-      - cmd: cargo llvm-cov --all-targets --all-features --lcov --output-path $outputdir/lcov.info
+      - cmd: cargo llvm-cov nextest --all-targets --all-features --lcov --output-path $outputdir/lcov.info
       - cmd: coveralls report $outputdir/lcov.info --dry-run --debug
       - cmd: rm -rf $outputdir
       - task: clean

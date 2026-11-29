@@ -82,8 +82,8 @@ jobs:
           components: llvm-tools-preview
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
-          tool: cargo-llvm-cov@0.9.2
-      - run: cargo llvm-cov --all-targets --all-features --lcov --output-path lcov.info
+          tool: cargo-llvm-cov@0.9.2,nextest@0.9.152
+      - run: cargo llvm-cov nextest --all-targets --all-features --lcov --output-path lcov.info
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-lcov
