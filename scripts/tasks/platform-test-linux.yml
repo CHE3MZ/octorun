@@ -17,7 +17,7 @@ tasks:
       RUNNER_TOKEN:
         sh: octorun -r CHE3MZ/octorun token
       REMOVAL_TOKEN:
-        sh: gh api -X POST repos/CHE3MZ/octorun/actions/runners/remove-token --jq .token
+        sh: octorun -r CHE3MZ/octorun token --kind removal
     cmds:
       - echo the sandbox name for this run will be -- {{.SANDBOX_NAME}}
       - cmd: msb image pull {{.SANDBOX_IMAGE}}

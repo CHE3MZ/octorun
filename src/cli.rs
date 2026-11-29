@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::builder::styling::{AnsiColor, RgbColor, Style, Styles};
-use clap::{Args, CommandFactory, FromArgMatches, Parser, Subcommand};
+use clap::{Args, CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 
 use crate::runner::RunnerPlatform;
 
@@ -193,9 +193,22 @@ pub struct ListArgs {
     pub org: Option<String>,
 }
 
+/// The kind of runner token to create.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum TokenType {
+    /// A registration token, used to configure a runner.
+    Registration,
+    /// A removal token, used to remove a runner.
+    Removal,
+}
+
 /// Options accepted by `octorun token`.
 #[derive(Debug, Clone, Args)]
 pub struct TokenArgs {
+    /// The kind of token to create.
+    #[arg(long, value_enum, default_value = "registration", display_order = 5)]
+    pub kind: TokenType,
+
     /// Create the token at the Enterprise level with the enterprise's name.
     #[arg(long, value_name = "ENTERPRISE", display_order = 10)]
     pub enterprise: Option<String>,
@@ -289,7 +302,9 @@ fn styled_about() -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{ABOUT_TEXT, ACCENT_BLUE, Cli, Command, HEADING_GREEN, styled_about, styles_for};
+    use super::{
+        ABOUT_TEXT, ACCENT_BLUE, Cli, Command, HEADING_GREEN, TokenType, styled_about, styles_for,
+    };
     use crate::runner::RunnerPlatform;
     use clap::Parser;
     use clap::builder::styling::{AnsiColor, Color, Effects};
@@ -428,8 +443,15 @@ mod tests {
         let Command::Token(args) = cli.command else {
             panic!("expected token subcommand");
         };
+        assert_eq!(args.kind, TokenType::Registration);
         assert_eq!(args.org.as_deref(), Some("acme"));
         assert!(args.enterprise.is_none());
+
+        let cli = Cli::try_parse_from(["octorun", "token", "--kind", "removal"]).unwrap();
+        let Command::Token(args) = cli.command else {
+            panic!("expected token subcommand");
+        };
+        assert_eq!(args.kind, TokenType::Removal);
     }
 
     #[test]
