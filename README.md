@@ -110,7 +110,7 @@ to list the runners registered with GitHub run the `list` command:
 octorun list
 ```
 
-to print a runner registration token run the `token` command (add `--remove` for a removal token):
+to print a runner registration token run the `token` command
 
 ```sh
 octorun token
