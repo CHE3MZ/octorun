@@ -125,6 +125,7 @@ pub(crate) fn prepare_with(
 
     check_cancel(cancel)?;
     let api = client_for(cli, host)?;
+    check_existing_runner(&api, cli, args, &scope)?;
 
     prepare_runner(
         &api,
@@ -139,6 +140,23 @@ pub(crate) fn prepare_with(
         cleanup_on_error,
         cancel,
     )
+}
+
+/// Fail early when a runner with the same name is already registered.
+///
+/// The check is skipped with `--overwrite` and when a registration token is
+/// supplied, since neither case needs the API.
+fn check_existing_runner(api: &Client, cli: &Cli, args: &CreateArgs, scope: &Scope) -> Result<()> {
+    if args.overwrite || super::explicit_token(cli.runner_token.as_deref()).is_some() {
+        return Ok(());
+    }
+    if let Some(existing) = api.runner_named(scope, &cli.name)? {
+        return Err(Error::Config(format!(
+            "a runner named `{}` already exists at this scope; use --overwrite to replace it",
+            existing.name
+        )));
+    }
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -388,6 +406,27 @@ mod tests {
         (format!("http://{address}"), handle)
     }
 
+    fn serve_sequence(bodies: &[&'static str]) -> (String, std::thread::JoinHandle<()>) {
+        let bodies: Vec<&'static str> = bodies.to_vec();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let handle = std::thread::spawn(move || {
+            for body in bodies {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut buffer = [0_u8; 512];
+                let _ = stream.read(&mut buffer);
+                write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                )
+                .unwrap();
+                stream.flush().unwrap();
+            }
+        });
+        (format!("http://{address}"), handle)
+    }
+
     fn request_context(dir: &Path, archive: &Path) -> (Cli, CreateArgs, PathBuf) {
         let (cli, args) = create_args(dir, archive);
         let runner_dir = dir.join("runner");
@@ -504,7 +543,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let archive = write_archive(dir.path(), 0);
         let (cli, args) = create_args(dir.path(), &archive);
-        let (base, server) = serve_registration_token();
+        let (base, server) = serve_sequence(&[
+            r#"{"total_count":0,"runners":[]}"#,
+            r#"{"token":"registration-token"}"#,
+        ]);
 
         let context = prepare_with(&cli, &args, false, None, true, |_, _| {
             Client::with_base_url(&base, "secret")
@@ -517,6 +559,26 @@ mod tests {
             "*\n"
         );
         assert!(context.runner_dir.join("args.txt").exists());
+    }
+
+    #[test]
+    fn rejects_a_duplicate_runner_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = write_archive(dir.path(), 0);
+        let (cli, args) = create_args(dir.path(), &archive);
+        let (base, server) = serve_sequence(&[
+            r#"{"total_count":1,"runners":[{"id":1,"name":"runner","os":"Linux","status":"online","busy":false}]}"#,
+        ]);
+
+        let error = prepare_with(&cli, &args, false, None, true, |_, _| {
+            Client::with_base_url(&base, "secret")
+        })
+        .unwrap_err();
+        server.join().unwrap();
+
+        assert!(
+            matches!(error, crate::error::Error::Config(message) if message.contains("already exists"))
+        );
     }
 
     #[test]

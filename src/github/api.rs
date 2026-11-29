@@ -276,6 +276,29 @@ impl Client {
         Ok(runners)
     }
 
+    /// Find a self hosted runner named `name` in `scope`.
+    ///
+    /// Returns `None` when no runner matches.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the request fails or the response is not successful.
+    pub fn runner_named(&self, scope: &Scope, name: &str) -> Result<Option<SelfHostedRunner>> {
+        let base = &self.base_url;
+        let scope = scope.path();
+        let mut url = reqwest::Url::parse(&format!("{base}/{scope}/actions/runners"))
+            .map_err(|error| Error::Api(error.to_string()))?;
+        url.query_pairs_mut()
+            .append_pair("per_page", "1")
+            .append_pair("name", name);
+        let url = url.to_string();
+
+        let list: RunnerList =
+            self.send(|token| Self::authorized(self.http.get(url.clone()), token))?;
+
+        Ok(list.runners.into_iter().find(|runner| runner.name == name))
+    }
+
     fn send<T: DeserializeOwned>(
         &self,
         build: impl Fn(Option<&str>) -> RequestBuilder,
@@ -662,5 +685,34 @@ mod tests {
         assert!(
             requests[1].starts_with("GET /repos/acme/app/actions/runners?per_page=100&page=2 ")
         );
+    }
+
+    #[test]
+    fn finds_a_runner_by_name() {
+        let (base, server) = serve_once(
+            "200 OK",
+            r#"{"total_count":1,"runners":[{"id":7,"name":"alpha","os":"Linux","status":"online","busy":false}]}"#,
+        );
+        let client = Client::with_base_url(base, "secret").unwrap();
+        let scope = Scope::Repository {
+            owner: "acme".to_owned(),
+            name: "app".to_owned(),
+        };
+
+        let found = client.runner_named(&scope, "alpha").unwrap();
+        let requests = server.join().unwrap();
+
+        assert_eq!(found.map(|runner| runner.name), Some("alpha".to_owned()));
+        assert!(requests[0].contains("name=alpha"));
+    }
+
+    #[test]
+    fn returns_none_for_an_unknown_runner_name() {
+        let (base, server) = serve_once("200 OK", r#"{"total_count":0,"runners":[]}"#);
+        let client = Client::with_base_url(base, "secret").unwrap();
+        let scope = Scope::Organization("acme".to_owned());
+
+        assert!(client.runner_named(&scope, "missing").unwrap().is_none());
+        server.join().unwrap();
     }
 }
