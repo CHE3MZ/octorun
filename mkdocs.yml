@@ -8,6 +8,7 @@ copyright: Copyright (c) 2026 CHE3MZ
 nav:
   - Home: index.md
   - Coverage: https://coveralls.io/github/CHE3MZ/octorun?branch=master
+  - Crate: https://crates.io/crates/octorun
   - API Docs: https://docs.rs/octorun/latest/octorun/
 
 theme:
