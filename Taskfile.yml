@@ -61,6 +61,13 @@ tasks:
     desc: Build rust docs
     cmds:
       - cmd: cargo doc --all-features
+  update:
+    desc: Update dependencies
+    cmds:
+      - cmd: cargo update
+      - cmd: cargo outdated
+      - cmd: cargo check --all-targets --all-features
+      - task: test
   coverage:
     desc: Run coverage tools
     cmds:
