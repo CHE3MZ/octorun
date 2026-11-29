@@ -56,10 +56,14 @@ struct Row<'a> {
 
 /// Colours applied to the runner table.
 struct Palette {
-    accent: Color,
+    text: Color,
     running: Color,
     stopped: Color,
+    platform: Color,
 }
+
+const WHITE: (u8, u8, u8) = (255, 255, 255);
+const GRAY: (u8, u8, u8) = (128, 128, 128);
 
 impl Palette {
     /// Pick colours for the current terminal.
@@ -72,21 +76,22 @@ impl Palette {
     }
 
     fn rgb() -> Self {
-        let accent = crate::ui::ACCENT;
         let success = crate::ui::SUCCESS;
         let failure = crate::ui::FAILURE;
         Self {
-            accent: Color::rgb_fg(accent.0, accent.1, accent.2),
+            text: Color::rgb_fg(WHITE.0, WHITE.1, WHITE.2),
             running: Color::rgb_fg(success.0, success.1, success.2),
             stopped: Color::rgb_fg(failure.0, failure.1, failure.2),
+            platform: Color::rgb_fg(GRAY.0, GRAY.1, GRAY.2),
         }
     }
 
     fn ansi() -> Self {
         Self {
-            accent: Color::FG_CYAN,
+            text: Color::FG_WHITE,
             running: Color::FG_GREEN,
             stopped: Color::FG_RED,
+            platform: Color::FG_BRIGHT_BLACK,
         }
     }
 }
@@ -105,19 +110,22 @@ fn render(runners: &[SelfHostedRunner], palette: Option<Palette>) -> Table {
     table.with(Style::rounded());
 
     if let Some(Palette {
-        accent,
+        text,
         running,
         stopped,
+        platform,
     }) = palette
     {
-        table.with(accent);
+        table.with(text);
         for (index, runner) in runners.iter().enumerate() {
+            let row = index + 1;
             let color = if is_running(runner) {
                 &running
             } else {
                 &stopped
             };
-            table.modify((index + 1, 1), color);
+            table.modify((row, 1), color);
+            table.modify((row, 2), &platform);
         }
     }
 
@@ -210,7 +218,8 @@ mod tests {
 
         assert!(table.contains("38;2;35;209;139"), "running is not green");
         assert!(table.contains("38;2;255;92;92"), "stopped is not red");
-        assert!(table.contains("38;2;41;184;219"), "accent is not blue");
+        assert!(table.contains("38;2;255;255;255"), "text is not white");
+        assert!(table.contains("38;2;128;128;128"), "platform is not gray");
     }
 
     #[test]
@@ -219,7 +228,8 @@ mod tests {
 
         assert!(table.contains("\u{1b}[32m"), "running is not green");
         assert!(table.contains("\u{1b}[31m"), "stopped is not red");
-        assert!(table.contains("\u{1b}[36m"), "accent is not cyan");
+        assert!(table.contains("\u{1b}[37m"), "text is not white");
+        assert!(table.contains("\u{1b}[90m"), "platform is not gray");
     }
 
     #[test]
