@@ -5,10 +5,10 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::cleanup::{DirGuard, cancel_flag};
-use super::{runner_dir, runner_url, scope_for, validate_name};
+use super::{runner_dir, runner_url, validate_name};
 use crate::cli::{Cli, CreateArgs, RunnerArgs};
 use crate::error::{Error, Result};
-use crate::github::{Client, Repository, Scope, TokenKind, resolve_tokens_with};
+use crate::github::{Client, Scope, TokenKind, resolve_tokens_with};
 use crate::runner::RunnerPlatform;
 use crate::runner::config::{self, Options};
 use crate::runner::install;
@@ -107,21 +107,19 @@ pub(crate) fn prepare_with(
 ) -> Result<Context> {
     let runner_dir = prepare_dir(cli, args, cancel)?;
 
-    let repository = match &cli.repo {
-        Some(reference) => Repository::parse(reference)?,
-        None => Repository::current()?,
-    };
-    let host = repository.host();
-
-    let scope = scope_for(&repository, args.org.as_deref(), args.enterprise.as_deref())?;
-    let url = runner_url(host, &scope);
+    let (host, scope) = super::resolve_repository(
+        cli,
+        args.scope.org.as_deref(),
+        args.scope.enterprise.as_deref(),
+    )?;
+    let url = runner_url(&host, &scope);
     let platform = resolve_platform(args)?;
 
     check_cancel(cancel)?;
     let api = if super::explicit_token(args.runner_token.as_deref()).is_some() {
-        Client::anonymous(host)?
+        Client::anonymous(&host)?
     } else {
-        client_for(cli, host)?
+        client_for(cli, &host)?
     };
     check_existing_runner(&api, cli, args, &scope)?;
 
@@ -130,7 +128,7 @@ pub(crate) fn prepare_with(
         cli,
         args,
         runner_dir,
-        host,
+        &host,
         scope,
         url,
         platform,

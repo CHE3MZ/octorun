@@ -5,10 +5,9 @@ use tabled::Table;
 use tabled::Tabled;
 use tabled::settings::{Color, Style};
 
-use super::scope_for;
 use crate::cli::{Cli, ListArgs};
 use crate::error::Result;
-use crate::github::{Client, Repository, Scope, SelfHostedRunner, resolve_tokens_with};
+use crate::github::{Client, Scope, SelfHostedRunner, resolve_tokens_with};
 
 /// List the runners registered in the selected scope.
 ///
@@ -16,19 +15,14 @@ use crate::github::{Client, Repository, Scope, SelfHostedRunner, resolve_tokens_
 ///
 /// Returns an error if the repository, token, or runner list cannot be resolved.
 pub fn run(cli: &Cli, args: &ListArgs) -> Result<()> {
-    let (host, scope) = resolve_scope(cli, args)?;
+    let (host, scope) = super::resolve_repository(
+        cli,
+        args.scope.org.as_deref(),
+        args.scope.enterprise.as_deref(),
+    )?;
     let tokens = resolve_tokens_with(cli.token.as_deref(), &host)?;
     let api = Client::with_tokens(&host, tokens)?;
     report(&api, &scope)
-}
-
-fn resolve_scope(cli: &Cli, args: &ListArgs) -> Result<(String, Scope)> {
-    let repository = match &cli.repo {
-        Some(reference) => Repository::parse(reference)?,
-        None => Repository::current()?,
-    };
-    let scope = scope_for(&repository, args.org.as_deref(), args.enterprise.as_deref())?;
-    Ok((repository.host().to_owned(), scope))
 }
 
 fn report(api: &Client, scope: &Scope) -> Result<()> {
@@ -151,8 +145,9 @@ mod tests {
 
     use clap::Parser;
 
-    use super::{Palette, render, report, resolve_scope};
+    use super::{Palette, render, report};
     use crate::cli::{Cli, Command};
+    use crate::commands::resolve_repository;
     use crate::github::{Client, Scope, SelfHostedRunner};
 
     fn runner(name: &str, os: &str, status: &str) -> SelfHostedRunner {
@@ -244,7 +239,12 @@ mod tests {
             panic!("expected list");
         };
 
-        let (host, scope) = resolve_scope(&cli, args).unwrap();
+        let (host, scope) = resolve_repository(
+            &cli,
+            args.scope.org.as_deref(),
+            args.scope.enterprise.as_deref(),
+        )
+        .unwrap();
 
         assert_eq!(host, "github.com");
         assert_eq!(

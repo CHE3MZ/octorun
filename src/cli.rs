@@ -90,6 +90,23 @@ pub struct StartArgs {
     pub interactive: bool,
 }
 
+/// Options that select an enterprise or organization scope.
+#[derive(Debug, Clone, Args)]
+pub struct ScopeArgs {
+    /// Use the Enterprise level with the enterprise's name.
+    #[arg(long, value_name = "ENTERPRISE", display_order = 50)]
+    pub enterprise: Option<String>,
+
+    /// Use the Organization level with the organization's name.
+    #[arg(
+        long,
+        value_name = "ORG",
+        display_order = 60,
+        conflicts_with = "enterprise"
+    )]
+    pub org: Option<String>,
+}
+
 /// Options shared by `octorun create` and `octorun temp`.
 #[derive(Debug, Clone, Args)]
 pub struct RunnerArgs {
@@ -102,33 +119,16 @@ pub struct RunnerArgs {
     pub location: Option<String>,
 
     /// Set the runner platform (defaults to auto detected system architecture).
-    #[arg(
-        short,
-        long,
-        value_enum,
-        value_name = "PLATFORM",
-        hide_possible_values = true,
-        display_order = 30,
-        long_help = "Set the runner platform (defaults to auto detected system architecture).\n\nAvailable values:\n  - windows-amd64\n  - windows-arm64\n  - macos-amd64\n  - macos-arm64\n  - linux-amd64\n  - linux-arm64"
-    )]
+    #[arg(short, long, value_enum, value_name = "PLATFORM", display_order = 30)]
     pub platform: Option<RunnerPlatform>,
 
     /// Comma separated list of labels to add to the runner.
     #[arg(long, value_name = "LABELS", display_order = 40)]
     pub labels: Option<String>,
 
-    /// Add the runner at the Enterprise level with the enterprise's name.
-    #[arg(long, value_name = "ENTERPRISE", display_order = 50)]
-    pub enterprise: Option<String>,
-
-    /// Add the runner at the Organization level with the organization's name.
-    #[arg(
-        long,
-        value_name = "ORG",
-        display_order = 60,
-        conflicts_with = "enterprise"
-    )]
-    pub org: Option<String>,
+    /// Options shared by create, remove, list, and token.
+    #[command(flatten)]
+    pub scope: ScopeArgs,
 
     /// Registration token for the runner, instead of requesting one from the API.
     #[arg(long, value_name = "TOKEN", display_order = 70)]
@@ -150,21 +150,12 @@ pub struct CreateArgs {
 /// Options accepted by `octorun remove`.
 #[derive(Debug, Clone, Args)]
 pub struct RemoveArgs {
-    /// Remove the runner at the Enterprise level with the enterprise's name.
-    #[arg(long, value_name = "ENTERPRISE", display_order = 10)]
-    pub enterprise: Option<String>,
-
-    /// Remove the runner at the Organization level with the organization's name.
-    #[arg(
-        long,
-        value_name = "ORG",
-        display_order = 20,
-        conflicts_with = "enterprise"
-    )]
-    pub org: Option<String>,
+    /// Options shared by create, remove, list, and token.
+    #[command(flatten)]
+    pub scope: ScopeArgs,
 
     /// Removal token for the runner, instead of requesting one from the API.
-    #[arg(long, value_name = "TOKEN", display_order = 30)]
+    #[arg(long, value_name = "TOKEN", display_order = 70)]
     pub removal_token: Option<String>,
 }
 
@@ -179,18 +170,9 @@ pub struct RestartArgs {
 /// Options accepted by `octorun list`.
 #[derive(Debug, Clone, Args)]
 pub struct ListArgs {
-    /// List the runners at the Enterprise level with the enterprise's name.
-    #[arg(long, value_name = "ENTERPRISE", display_order = 10)]
-    pub enterprise: Option<String>,
-
-    /// List the runners at the Organization level with the organization's name.
-    #[arg(
-        long,
-        value_name = "ORG",
-        display_order = 20,
-        conflicts_with = "enterprise"
-    )]
-    pub org: Option<String>,
+    /// Options shared by create, remove, list, and token.
+    #[command(flatten)]
+    pub scope: ScopeArgs,
 }
 
 /// The kind of runner token to create.
@@ -209,18 +191,9 @@ pub struct TokenArgs {
     #[arg(long, value_enum, default_value = "registration", display_order = 5)]
     pub kind: TokenType,
 
-    /// Create the token at the Enterprise level with the enterprise's name.
-    #[arg(long, value_name = "ENTERPRISE", display_order = 10)]
-    pub enterprise: Option<String>,
-
-    /// Create the token at the Organization level with the organization's name.
-    #[arg(
-        long,
-        value_name = "ORG",
-        display_order = 20,
-        conflicts_with = "enterprise"
-    )]
-    pub org: Option<String>,
+    /// Options shared by create, remove, list, and token.
+    #[command(flatten)]
+    pub scope: ScopeArgs,
 }
 
 /// Options accepted by `octorun temp`.
@@ -375,8 +348,8 @@ mod tests {
         );
         assert_eq!(args.runner.platform, Some(RunnerPlatform::LinuxArm64));
         assert_eq!(args.runner.labels.as_deref(), Some("self-hosted,linux"));
-        assert_eq!(args.runner.org.as_deref(), Some("acme"));
-        assert!(args.runner.enterprise.is_none());
+        assert_eq!(args.runner.scope.org.as_deref(), Some("acme"));
+        assert!(args.runner.scope.enterprise.is_none());
         assert!(!args.no_configuration);
     }
 
@@ -433,8 +406,8 @@ mod tests {
         let Command::List(args) = cli.command else {
             panic!("expected list subcommand");
         };
-        assert_eq!(args.org.as_deref(), Some("acme"));
-        assert!(args.enterprise.is_none());
+        assert_eq!(args.scope.org.as_deref(), Some("acme"));
+        assert!(args.scope.enterprise.is_none());
     }
 
     #[test]
@@ -444,8 +417,8 @@ mod tests {
             panic!("expected token subcommand");
         };
         assert_eq!(args.kind, TokenType::Registration);
-        assert_eq!(args.org.as_deref(), Some("acme"));
-        assert!(args.enterprise.is_none());
+        assert_eq!(args.scope.org.as_deref(), Some("acme"));
+        assert!(args.scope.enterprise.is_none());
 
         let cli = Cli::try_parse_from(["octorun", "token", "--kind", "removal"]).unwrap();
         let Command::Token(args) = cli.command else {

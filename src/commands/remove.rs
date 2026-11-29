@@ -3,10 +3,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::{runner_dir, scope_for, validate_name};
+use super::{runner_dir, validate_name};
 use crate::cli::{Cli, RemoveArgs};
 use crate::error::{Error, Result};
-use crate::github::{Repository, Scope};
+use crate::github::Scope;
 use crate::runner::process;
 
 /// Remove a runner and its directory.
@@ -44,16 +44,15 @@ fn remove_with(
     }
 
     if config_script(&runner_dir).exists() {
-        let repository = match &cli.repo {
-            Some(reference) => Repository::parse(reference)?,
-            None => Repository::current()?,
-        };
-        let host = repository.host();
-        let scope = scope_for(&repository, args.org.as_deref(), args.enterprise.as_deref())?;
+        let (host, scope) = super::resolve_repository(
+            cli,
+            args.scope.org.as_deref(),
+            args.scope.enterprise.as_deref(),
+        )?;
 
         deregister(
             &runner_dir,
-            host,
+            &host,
             &scope,
             cli.token.as_deref(),
             args.removal_token.as_deref(),

@@ -1,9 +1,8 @@
 //! `octorun token` - create a runner token.
 
-use super::scope_for;
 use crate::cli::{Cli, TokenArgs, TokenType};
 use crate::error::Result;
-use crate::github::{Client, Repository, Scope, TokenKind, resolve_tokens_with};
+use crate::github::{Client, Scope, TokenKind, resolve_tokens_with};
 
 /// Create a runner registration or removal token.
 ///
@@ -13,19 +12,14 @@ use crate::github::{Client, Repository, Scope, TokenKind, resolve_tokens_with};
 ///
 /// Returns an error if the repository, target, or token cannot be resolved.
 pub fn run(cli: &Cli, args: &TokenArgs) -> Result<()> {
-    let (host, scope) = resolve_scope(cli, args)?;
+    let (host, scope) = super::resolve_repository(
+        cli,
+        args.scope.org.as_deref(),
+        args.scope.enterprise.as_deref(),
+    )?;
     let tokens = resolve_tokens_with(cli.token.as_deref(), &host)?;
     let api = Client::with_tokens(&host, tokens)?;
     print_token(&api, &scope, kind(args.kind))
-}
-
-fn resolve_scope(cli: &Cli, args: &TokenArgs) -> Result<(String, Scope)> {
-    let repository = match &cli.repo {
-        Some(reference) => Repository::parse(reference)?,
-        None => Repository::current()?,
-    };
-    let scope = scope_for(&repository, args.org.as_deref(), args.enterprise.as_deref())?;
-    Ok((repository.host().to_owned(), scope))
 }
 
 fn kind(token_type: TokenType) -> TokenKind {
@@ -48,8 +42,9 @@ mod tests {
 
     use clap::Parser;
 
-    use super::{kind, print_token, resolve_scope};
+    use super::{kind, print_token};
     use crate::cli::{Cli, Command, TokenType};
+    use crate::commands::resolve_repository;
     use crate::github::{Client, Scope, TokenKind};
 
     fn serve(body: &'static str) -> (String, std::thread::JoinHandle<()>) {
@@ -106,7 +101,12 @@ mod tests {
             panic!("expected token");
         };
 
-        let (host, scope) = resolve_scope(&cli, args).unwrap();
+        let (host, scope) = resolve_repository(
+            &cli,
+            args.scope.org.as_deref(),
+            args.scope.enterprise.as_deref(),
+        )
+        .unwrap();
 
         assert_eq!(host, "github.com");
         assert_eq!(

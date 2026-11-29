@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::cli::{Cli, Command, CreateArgs, RemoveArgs, RunnerArgs};
+use crate::cli::{Cli, Command, CreateArgs, RemoveArgs, RunnerArgs, ScopeArgs};
 use crate::commands;
 use crate::error::Result;
 use crate::github::Client;
@@ -27,7 +27,7 @@ pub struct CreateOptions {
     pub dir: Option<PathBuf>,
     /// Repository in `OWNER/REPO` form (defaults to the current repository).
     pub repo: Option<String>,
-    /// GitHub token (defaults to the token found automatically).
+    /// GitHub API token (defaults to the token found automatically).
     pub token: Option<String>,
     /// Registration token for the runner, skipping the GitHub API call.
     pub runner_token: Option<String>,
@@ -159,8 +159,10 @@ impl CreateOptions {
             location: self.location.clone(),
             platform: self.platform,
             labels: self.labels.clone(),
-            enterprise: self.enterprise.clone(),
-            org: self.org.clone(),
+            scope: ScopeArgs {
+                enterprise: self.enterprise.clone(),
+                org: self.org.clone(),
+            },
             runner_token: self.runner_token.clone(),
         }
     }
@@ -268,8 +270,10 @@ impl Runner {
     /// cannot be removed.
     pub fn remove(self) -> Result<()> {
         let args = RemoveArgs {
-            enterprise: self.options.enterprise.clone(),
-            org: self.options.org.clone(),
+            scope: ScopeArgs {
+                enterprise: self.options.enterprise.clone(),
+                org: self.options.org.clone(),
+            },
             removal_token: self.options.removal_token.clone(),
         };
         let name = self.runner_dir.file_name().map_or_else(

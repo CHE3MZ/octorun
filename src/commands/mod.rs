@@ -80,6 +80,25 @@ pub(crate) fn scope_for(
     }
 }
 
+/// Resolve the repository, host, and scope from the CLI.
+///
+/// # Errors
+///
+/// Returns an error if the repository cannot be determined or the scope is
+/// invalid.
+pub(crate) fn resolve_repository(
+    cli: &Cli,
+    org: Option<&str>,
+    enterprise: Option<&str>,
+) -> Result<(String, Scope)> {
+    let repository = match &cli.repo {
+        Some(reference) => Repository::parse(reference)?,
+        None => Repository::current()?,
+    };
+    let scope = scope_for(&repository, org, enterprise)?;
+    Ok((repository.host().to_owned(), scope))
+}
+
 #[must_use]
 pub(crate) fn runner_url(host: &str, scope: &Scope) -> String {
     match scope {
