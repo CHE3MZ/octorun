@@ -82,4 +82,6 @@ git add "$MANIFEST" "$LOCKFILE"
 
 git commit -m "chore: release $NEW_VERSION_WITH_V"
 
+git push
+
 echo "Successfully released $PACKAGE $NEW_VERSION."
