@@ -57,6 +57,10 @@ tasks:
     desc: Build in release mode
     cmds:
       - cmd: cargo build --release
+  build-docs:
+    desc: Build rust docs
+    cmds:
+      - cmd: cargo doc --all-features
   coverage:
     desc: Run coverage tools
     cmds:
