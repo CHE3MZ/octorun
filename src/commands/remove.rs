@@ -49,7 +49,7 @@ fn remove_with(
             host,
             &scope,
             cli.token.as_deref(),
-            cli.remove_token.as_deref(),
+            args.removal_token.as_deref(),
         )?;
     } else {
         tracing::warn!(

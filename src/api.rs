@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::cli::{Cli, Command, CreateArgs, RemoveArgs};
+use crate::cli::{Cli, Command, CreateArgs, RemoveArgs, RunnerArgs};
 use crate::commands;
 use crate::error::Result;
 use crate::github::Client;
@@ -153,15 +153,15 @@ impl CreateOptions {
         self
     }
 
-    fn create_args(&self) -> CreateArgs {
-        CreateArgs {
+    fn runner_args(&self) -> RunnerArgs {
+        RunnerArgs {
             overwrite: self.overwrite,
             location: self.location.clone(),
             platform: self.platform,
             labels: self.labels.clone(),
             enterprise: self.enterprise.clone(),
             org: self.org.clone(),
-            no_configuration: false,
+            runner_token: self.runner_token.clone(),
         }
     }
 
@@ -172,8 +172,6 @@ impl CreateOptions {
             dir: self.dir.clone(),
             repo: self.repo.clone(),
             token: self.token.clone(),
-            runner_token: self.runner_token.clone(),
-            remove_token: self.remove_token.clone(),
             command,
         }
     }
@@ -215,9 +213,13 @@ impl Runner {
         options: CreateOptions,
         client_for: impl FnOnce(&Cli, &str) -> Result<Client>,
     ) -> Result<Self> {
-        let args = options.create_args();
-        let cli = options.cli(Command::Create(args.clone()));
-        let context = commands::create::prepare_with(&cli, &args, false, None, true, client_for)?;
+        let runner = options.runner_args();
+        let args = CreateArgs {
+            runner: runner.clone(),
+            no_configuration: false,
+        };
+        let cli = options.cli(Command::Create(args));
+        let context = commands::create::prepare_with(&cli, &runner, false, None, true, client_for)?;
         Ok(Self {
             options,
             runner_dir: context.runner_dir,
@@ -268,6 +270,7 @@ impl Runner {
         let args = RemoveArgs {
             enterprise: self.options.enterprise.clone(),
             org: self.options.org.clone(),
+            removal_token: self.options.remove_token.clone(),
         };
         let name = self.runner_dir.file_name().map_or_else(
             || self.options.name.clone(),
@@ -279,8 +282,6 @@ impl Runner {
             dir: self.runner_dir.parent().map(Path::to_path_buf),
             repo: self.options.repo.clone(),
             token: self.options.token.clone(),
-            runner_token: self.options.runner_token.clone(),
-            remove_token: self.options.remove_token.clone(),
             command: Command::Remove(args.clone()),
         };
         commands::remove::run(&cli, &args)

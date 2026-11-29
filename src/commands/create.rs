@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::cleanup::{DirGuard, cancel_flag};
 use super::{runner_dir, runner_url, scope_for, validate_name};
-use crate::cli::{Cli, CreateArgs};
+use crate::cli::{Cli, CreateArgs, RunnerArgs};
 use crate::error::{Error, Result};
 use crate::github::{Client, Repository, Scope, TokenKind, resolve_tokens_with};
 use crate::runner::RunnerPlatform;
@@ -35,10 +35,10 @@ pub fn run(cli: &Cli, args: &CreateArgs) -> Result<()> {
     let mut guard = DirGuard::new(runner_dir(cli));
 
     if args.no_configuration {
-        let runner_dir = prepare_dir(cli, args, Some(&cancelled))?;
-        let platform = resolve_platform(args)?;
+        let runner_dir = prepare_dir(cli, &args.runner, Some(&cancelled))?;
+        let platform = resolve_platform(&args.runner)?;
         let api = Client::anonymous("github.com")?;
-        install_runner(&api, args, &runner_dir, platform, Some(&cancelled))?;
+        install_runner(&api, &args.runner, &runner_dir, platform, Some(&cancelled))?;
 
         guard.disarm();
         tracing::info!(
@@ -49,7 +49,7 @@ pub fn run(cli: &Cli, args: &CreateArgs) -> Result<()> {
         return Ok(());
     }
 
-    let context = prepare(cli, args, false, Some(&cancelled), false)?;
+    let context = prepare(cli, &args.runner, false, Some(&cancelled), false)?;
     guard.disarm();
 
     tracing::info!(
@@ -72,7 +72,7 @@ pub fn run(cli: &Cli, args: &CreateArgs) -> Result<()> {
 /// be installed, or the configuration script fails.
 pub(crate) fn prepare(
     cli: &Cli,
-    args: &CreateArgs,
+    args: &RunnerArgs,
     ephemeral: bool,
     cancel: Option<&AtomicBool>,
     cleanup_on_error: bool,
@@ -87,25 +87,19 @@ pub(crate) fn prepare(
     )
 }
 
-/// Build the API client used to fetch the runner release.
-///
-/// When a registration token is supplied the download uses an anonymous
-/// client, since the `actions/runner` release is public.
+/// Build the API client used to fetch the runner release and tokens.
 ///
 /// # Errors
 ///
 /// Returns an error if no API token can be found or the client cannot be built.
 pub(crate) fn default_client(cli: &Cli, host: &str) -> Result<Client> {
-    if super::explicit_token(cli.runner_token.as_deref()).is_some() {
-        return Client::anonymous(host);
-    }
     let tokens = resolve_tokens_with(cli.token.as_deref(), host)?;
     Client::with_tokens(host, tokens)
 }
 
 pub(crate) fn prepare_with(
     cli: &Cli,
-    args: &CreateArgs,
+    args: &RunnerArgs,
     ephemeral: bool,
     cancel: Option<&AtomicBool>,
     cleanup_on_error: bool,
@@ -124,7 +118,11 @@ pub(crate) fn prepare_with(
     let platform = resolve_platform(args)?;
 
     check_cancel(cancel)?;
-    let api = client_for(cli, host)?;
+    let api = if super::explicit_token(args.runner_token.as_deref()).is_some() {
+        Client::anonymous(host)?
+    } else {
+        client_for(cli, host)?
+    };
     check_existing_runner(&api, cli, args, &scope)?;
 
     prepare_runner(
@@ -146,8 +144,8 @@ pub(crate) fn prepare_with(
 ///
 /// The check is skipped with `--overwrite` and when a registration token is
 /// supplied, since neither case needs the API.
-fn check_existing_runner(api: &Client, cli: &Cli, args: &CreateArgs, scope: &Scope) -> Result<()> {
-    if args.overwrite || super::explicit_token(cli.runner_token.as_deref()).is_some() {
+fn check_existing_runner(api: &Client, cli: &Cli, args: &RunnerArgs, scope: &Scope) -> Result<()> {
+    if args.overwrite || super::explicit_token(args.runner_token.as_deref()).is_some() {
         return Ok(());
     }
     if let Some(existing) = api.runner_named(scope, &cli.name)? {
@@ -163,7 +161,7 @@ fn check_existing_runner(api: &Client, cli: &Cli, args: &CreateArgs, scope: &Sco
 fn prepare_runner(
     api: &Client,
     cli: &Cli,
-    args: &CreateArgs,
+    args: &RunnerArgs,
     runner_dir: PathBuf,
     host: &str,
     scope: Scope,
@@ -176,7 +174,7 @@ fn prepare_runner(
     install_runner(api, args, &runner_dir, platform, cancel)?;
 
     check_cancel(cancel)?;
-    let registration_token = match super::explicit_token(cli.runner_token.as_deref()) {
+    let registration_token = match super::explicit_token(args.runner_token.as_deref()) {
         Some(token) => token,
         None => api.runner_token(&scope, TokenKind::Registration)?,
     };
@@ -193,25 +191,13 @@ fn prepare_runner(
 
     if let Err(error) = config::configure(&runner_dir, &options) {
         if cleanup_on_error || cancel.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
-            cleanup_partial(
-                &runner_dir,
-                host,
-                &scope,
-                cli.token.as_deref(),
-                cli.remove_token.as_deref(),
-            );
+            cleanup_partial(&runner_dir, host, &scope, cli.token.as_deref());
         }
         return Err(error);
     }
 
     if let Err(error) = check_cancel(cancel) {
-        cleanup_partial(
-            &runner_dir,
-            host,
-            &scope,
-            cli.token.as_deref(),
-            cli.remove_token.as_deref(),
-        );
+        cleanup_partial(&runner_dir, host, &scope, cli.token.as_deref());
         return Err(error);
     }
 
@@ -222,7 +208,7 @@ fn prepare_runner(
     })
 }
 
-fn prepare_dir(cli: &Cli, args: &CreateArgs, cancel: Option<&AtomicBool>) -> Result<PathBuf> {
+fn prepare_dir(cli: &Cli, args: &RunnerArgs, cancel: Option<&AtomicBool>) -> Result<PathBuf> {
     validate_name(&cli.name)?;
     check_cancel(cancel)?;
 
@@ -245,7 +231,7 @@ fn prepare_dir(cli: &Cli, args: &CreateArgs, cancel: Option<&AtomicBool>) -> Res
     Ok(runner_dir)
 }
 
-fn resolve_platform(args: &CreateArgs) -> Result<RunnerPlatform> {
+fn resolve_platform(args: &RunnerArgs) -> Result<RunnerPlatform> {
     match args.platform {
         Some(platform) => Ok(platform),
         None => RunnerPlatform::detect(),
@@ -254,7 +240,7 @@ fn resolve_platform(args: &CreateArgs) -> Result<RunnerPlatform> {
 
 fn install_runner(
     api: &Client,
-    args: &CreateArgs,
+    args: &RunnerArgs,
     runner_dir: &Path,
     platform: RunnerPlatform,
     cancel: Option<&AtomicBool>,
@@ -277,15 +263,9 @@ fn write_gitignore(dir: &Path) -> Result<()> {
     Ok(())
 }
 
-fn cleanup_partial(
-    dir: &Path,
-    host: &str,
-    scope: &Scope,
-    api_token: Option<&str>,
-    remove_token: Option<&str>,
-) {
+fn cleanup_partial(dir: &Path, host: &str, scope: &Scope, api_token: Option<&str>) {
     if dir.join(".runner").exists()
-        && let Err(error) = super::deregister(dir, host, scope, api_token, remove_token)
+        && let Err(error) = super::deregister(dir, host, scope, api_token, None)
     {
         tracing::warn!("could not deregister runner: {error}");
     }
@@ -315,11 +295,11 @@ mod tests {
         install_runner, prepare_dir, prepare_runner, prepare_with, resolve_platform,
         write_gitignore,
     };
-    use crate::cli::{Cli, Command, CreateArgs};
+    use crate::cli::{Cli, Command, RunnerArgs};
     use crate::github::{Client, Scope};
     use crate::runner::RunnerPlatform;
 
-    fn create_args(dir: &Path, archive: &Path) -> (Cli, CreateArgs) {
+    fn create_args(dir: &Path, archive: &Path) -> (Cli, RunnerArgs) {
         let cli = Cli::try_parse_from([
             "octorun",
             "-r",
@@ -338,7 +318,7 @@ mod tests {
         ])
         .unwrap();
         let args = match &cli.command {
-            Command::Create(args) => args.clone(),
+            Command::Create(args) => args.runner.clone(),
             _ => panic!("expected create"),
         };
         (cli, args)
@@ -427,7 +407,7 @@ mod tests {
         (format!("http://{address}"), handle)
     }
 
-    fn request_context(dir: &Path, archive: &Path) -> (Cli, CreateArgs, PathBuf) {
+    fn request_context(dir: &Path, archive: &Path) -> (Cli, RunnerArgs, PathBuf) {
         let (cli, args) = create_args(dir, archive);
         let runner_dir = dir.join("runner");
         (cli, args, runner_dir)
@@ -482,7 +462,7 @@ mod tests {
             panic!("expected create");
         };
 
-        assert!(prepare_dir(&cli, args, None).is_err());
+        assert!(prepare_dir(&cli, &args.runner, None).is_err());
     }
 
     #[test]
@@ -672,9 +652,9 @@ mod tests {
             dir.path().to_str().unwrap(),
             "-n",
             "runner",
+            "create",
             "--runner-token",
             "supplied-registration-token",
-            "create",
             "-l",
             archive.to_str().unwrap(),
             "-p",
@@ -684,7 +664,7 @@ mod tests {
         let Command::Create(args) = &cli.command else {
             panic!("expected create");
         };
-        let args = args.clone();
+        let args = args.runner.clone();
         let runner_dir = dir.path().join("runner");
 
         let context = prepare_with(&cli, &args, false, None, true, |_, _| {

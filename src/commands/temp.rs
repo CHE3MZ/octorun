@@ -7,7 +7,7 @@ use super::cleanup::{DirGuard, cancel_flag};
 use super::create::{self, Context};
 use super::{deregister, runner_dir};
 use crate::cli::{Cli, TempArgs};
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::runner::process;
 
 /// Create a temporary runner, wait for it, then remove it.
@@ -19,16 +19,10 @@ use crate::runner::process;
 ///
 /// Returns an error if the runner cannot be created, started, or removed.
 pub fn run(cli: &Cli, args: &TempArgs) -> Result<()> {
-    if args.create.no_configuration {
-        return Err(Error::Config(
-            "temp runners must be registered, so --no-configuration cannot be used".to_owned(),
-        ));
-    }
-
     let cancelled = cancel_flag()?;
     let mut guard = DirGuard::new(runner_dir(cli));
 
-    let context = create::prepare(cli, &args.create, args.ephemeral, Some(&cancelled), true)?;
+    let context = create::prepare(cli, &args.runner, args.ephemeral, Some(&cancelled), true)?;
     guard.disarm();
 
     run_runner(&context, cli, &cancelled)
@@ -38,7 +32,7 @@ fn run_runner(context: &Context, cli: &Cli, cancelled: &AtomicBool) -> Result<()
     let mut child = match process::spawn(&context.runner_dir) {
         Ok(child) => child,
         Err(error) => {
-            let _ = cleanup(context, cli.token.as_deref(), cli.remove_token.as_deref());
+            let _ = cleanup(context, cli.token.as_deref());
             return Err(error);
         }
     };
@@ -49,7 +43,7 @@ fn run_runner(context: &Context, cli: &Cli, cancelled: &AtomicBool) -> Result<()
         Err(error) => {
             let _ = process::stop(&context.runner_dir);
             let _ = child.wait();
-            let _ = cleanup(context, cli.token.as_deref(), cli.remove_token.as_deref());
+            let _ = cleanup(context, cli.token.as_deref());
             return Err(error);
         }
     };
@@ -71,14 +65,14 @@ fn run_runner(context: &Context, cli: &Cli, cancelled: &AtomicBool) -> Result<()
         }
     }
 
-    cleanup(context, cli.token.as_deref(), cli.remove_token.as_deref())
+    cleanup(context, cli.token.as_deref())
 }
 
-fn cleanup(context: &Context, api_token: Option<&str>, remove_token: Option<&str>) -> Result<()> {
+fn cleanup(context: &Context, api_token: Option<&str>) -> Result<()> {
     let dir = &context.runner_dir;
 
     if dir.join(".runner").exists()
-        && let Err(error) = deregister(dir, &context.host, &context.scope, api_token, remove_token)
+        && let Err(error) = deregister(dir, &context.host, &context.scope, api_token, None)
     {
         tracing::warn!("could not deregister runner: {error}");
     }
@@ -187,7 +181,7 @@ mod tests {
         fs::create_dir_all(&runner).unwrap();
         fs::write(runner.join("config.sh"), b"stub").unwrap();
 
-        cleanup(&context(runner.clone()), None, None).unwrap();
+        cleanup(&context(runner.clone()), None).unwrap();
 
         assert!(!runner.exists());
     }
@@ -197,7 +191,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let runner = dir.path().join("missing");
 
-        cleanup(&context(runner), None, None).unwrap();
+        cleanup(&context(runner), None).unwrap();
     }
 
     #[test]

@@ -16,7 +16,7 @@ pub fn run(cli: &Cli, args: &TokenArgs) -> Result<()> {
     let (host, scope) = resolve_scope(cli, args)?;
     let tokens = resolve_tokens_with(cli.token.as_deref(), &host)?;
     let api = Client::with_tokens(&host, tokens)?;
-    print_token(&api, &scope, kind(args))
+    print_token(&api, &scope)
 }
 
 fn resolve_scope(cli: &Cli, args: &TokenArgs) -> Result<(String, Scope)> {
@@ -28,16 +28,8 @@ fn resolve_scope(cli: &Cli, args: &TokenArgs) -> Result<(String, Scope)> {
     Ok((repository.host().to_owned(), scope))
 }
 
-fn kind(args: &TokenArgs) -> TokenKind {
-    if args.remove {
-        TokenKind::Remove
-    } else {
-        TokenKind::Registration
-    }
-}
-
-fn print_token(api: &Client, scope: &Scope, kind: TokenKind) -> Result<()> {
-    let token = api.runner_token(scope, kind)?;
+fn print_token(api: &Client, scope: &Scope) -> Result<()> {
+    let token = api.runner_token(scope, TokenKind::Registration)?;
     println!("{token}");
     Ok(())
 }
@@ -49,9 +41,9 @@ mod tests {
 
     use clap::Parser;
 
-    use super::{kind, print_token, resolve_scope};
+    use super::{print_token, resolve_scope};
     use crate::cli::{Cli, Command};
-    use crate::github::{Client, Scope, TokenKind};
+    use crate::github::{Client, Scope};
 
     fn serve(body: &'static str) -> (String, std::thread::JoinHandle<()>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -80,33 +72,8 @@ mod tests {
             name: "app".to_owned(),
         };
 
-        print_token(&client, &scope, TokenKind::Registration).unwrap();
+        print_token(&client, &scope).unwrap();
         server.join().unwrap();
-    }
-
-    #[test]
-    fn prints_the_removal_token() {
-        let (base, server) = serve(r#"{"token":"removal-token"}"#);
-        let client = Client::with_base_url(base, "secret").unwrap();
-        let scope = Scope::Organization("acme".to_owned());
-
-        print_token(&client, &scope, TokenKind::Remove).unwrap();
-        server.join().unwrap();
-    }
-
-    #[test]
-    fn selects_the_token_kind() {
-        let cli = Cli::try_parse_from(["octorun", "token"]).unwrap();
-        let Command::Token(args) = &cli.command else {
-            panic!("expected token");
-        };
-        assert_eq!(kind(args), TokenKind::Registration);
-
-        let cli = Cli::try_parse_from(["octorun", "token", "--remove"]).unwrap();
-        let Command::Token(args) = &cli.command else {
-            panic!("expected token");
-        };
-        assert_eq!(kind(args), TokenKind::Remove);
     }
 
     #[test]

@@ -109,7 +109,7 @@ fn create_rejects_conflicting_scopes() {
         .args(["create", "--org", "acme", "--enterprise", "acme-inc"])
         .assert()
         .failure()
-        .stderr(predicate::str::contains("cannot be used together"));
+        .stderr(predicate::str::contains("cannot be used with"));
 }
 
 #[test]
@@ -282,7 +282,7 @@ fn temp_rejects_no_configuration() {
     ])
     .assert()
     .failure()
-    .stderr(predicate::str::contains("must be registered"));
+    .stderr(predicate::str::contains("unexpected argument"));
 }
 
 #[test]

@@ -46,14 +46,6 @@ pub struct Cli {
     #[arg(short, long, global = true, value_name = "TOKEN", display_order = 140)]
     pub token: Option<String>,
 
-    /// Registration token for the runner, instead of requesting one from the API.
-    #[arg(long, global = true, value_name = "TOKEN", display_order = 150)]
-    pub runner_token: Option<String>,
-
-    /// Removal token for the runner, instead of requesting one from the API.
-    #[arg(long, global = true, value_name = "TOKEN", display_order = 160)]
-    pub remove_token: Option<String>,
-
     /// The subcommand to execute.
     #[command(subcommand)]
     pub command: Command,
@@ -98,9 +90,9 @@ pub struct StartArgs {
     pub interactive: bool,
 }
 
-/// Options accepted by `octorun create`.
+/// Options shared by `octorun create` and `octorun temp`.
 #[derive(Debug, Clone, Args)]
-pub struct CreateArgs {
+pub struct RunnerArgs {
     /// Overwrite any existing runner with the same name.
     #[arg(short, long, display_order = 10)]
     pub overwrite: bool,
@@ -130,11 +122,28 @@ pub struct CreateArgs {
     pub enterprise: Option<String>,
 
     /// Add the runner at the Organization level with the organization's name.
-    #[arg(long, value_name = "ORG", display_order = 60)]
+    #[arg(
+        long,
+        value_name = "ORG",
+        display_order = 60,
+        conflicts_with = "enterprise"
+    )]
     pub org: Option<String>,
 
+    /// Registration token for the runner, instead of requesting one from the API.
+    #[arg(long, value_name = "TOKEN", display_order = 70)]
+    pub runner_token: Option<String>,
+}
+
+/// Options accepted by `octorun create`.
+#[derive(Debug, Clone, Args)]
+pub struct CreateArgs {
+    /// Options shared with `octorun temp`.
+    #[command(flatten)]
+    pub runner: RunnerArgs,
+
     /// Download the runner without registering or configuring it.
-    #[arg(long, display_order = 70)]
+    #[arg(long, display_order = 80)]
     pub no_configuration: bool,
 }
 
@@ -146,8 +155,17 @@ pub struct RemoveArgs {
     pub enterprise: Option<String>,
 
     /// Remove the runner at the Organization level with the organization's name.
-    #[arg(long, value_name = "ORG", display_order = 20)]
+    #[arg(
+        long,
+        value_name = "ORG",
+        display_order = 20,
+        conflicts_with = "enterprise"
+    )]
     pub org: Option<String>,
+
+    /// Removal token for the runner, instead of requesting one from the API.
+    #[arg(long, value_name = "TOKEN", display_order = 30)]
+    pub removal_token: Option<String>,
 }
 
 /// Options accepted by `octorun restart`.
@@ -166,23 +184,29 @@ pub struct ListArgs {
     pub enterprise: Option<String>,
 
     /// List the runners at the Organization level with the organization's name.
-    #[arg(long, value_name = "ORG", display_order = 20)]
+    #[arg(
+        long,
+        value_name = "ORG",
+        display_order = 20,
+        conflicts_with = "enterprise"
+    )]
     pub org: Option<String>,
 }
 
 /// Options accepted by `octorun token`.
 #[derive(Debug, Clone, Args)]
 pub struct TokenArgs {
-    /// Create a removal token instead of a registration token.
-    #[arg(long, display_order = 5)]
-    pub remove: bool,
-
     /// Create the token at the Enterprise level with the enterprise's name.
     #[arg(long, value_name = "ENTERPRISE", display_order = 10)]
     pub enterprise: Option<String>,
 
     /// Create the token at the Organization level with the organization's name.
-    #[arg(long, value_name = "ORG", display_order = 20)]
+    #[arg(
+        long,
+        value_name = "ORG",
+        display_order = 20,
+        conflicts_with = "enterprise"
+    )]
     pub org: Option<String>,
 }
 
@@ -193,9 +217,9 @@ pub struct TempArgs {
     #[arg(long, display_order = 5)]
     pub ephemeral: bool,
 
-    /// Options used to create the runner.
+    /// Options shared with `octorun create`.
     #[command(flatten)]
-    pub create: CreateArgs,
+    pub runner: RunnerArgs,
 }
 
 const ABOUT_TEXT: &str = "Create self hosted GitHub Actions runners";
@@ -276,25 +300,25 @@ mod tests {
         assert_eq!(cli.name, "actions-runner");
         assert!(cli.repo.is_none());
         assert!(cli.token.is_none());
-        assert!(cli.runner_token.is_none());
-        assert!(cli.remove_token.is_none());
         assert!(cli.dir.is_none());
         assert!(!cli.verbose);
     }
 
     #[test]
-    fn runner_and_remove_tokens_parse() {
-        let cli = Cli::try_parse_from([
-            "octorun",
-            "--runner-token",
-            "runner-secret",
-            "--remove-token",
-            "remove-secret",
-            "create",
-        ])
-        .unwrap();
-        assert_eq!(cli.runner_token.as_deref(), Some("runner-secret"));
-        assert_eq!(cli.remove_token.as_deref(), Some("remove-secret"));
+    fn runner_and_removal_tokens_parse() {
+        let cli =
+            Cli::try_parse_from(["octorun", "create", "--runner-token", "runner-secret"]).unwrap();
+        let Command::Create(args) = cli.command else {
+            panic!("expected create subcommand");
+        };
+        assert_eq!(args.runner.runner_token.as_deref(), Some("runner-secret"));
+
+        let cli =
+            Cli::try_parse_from(["octorun", "remove", "--removal-token", "remove-secret"]).unwrap();
+        let Command::Remove(args) = cli.command else {
+            panic!("expected remove subcommand");
+        };
+        assert_eq!(args.removal_token.as_deref(), Some("remove-secret"));
     }
 
     #[test]
@@ -329,15 +353,15 @@ mod tests {
         let Command::Create(args) = cli.command else {
             panic!("expected create subcommand");
         };
-        assert!(args.overwrite);
+        assert!(args.runner.overwrite);
         assert_eq!(
-            args.location.as_deref(),
+            args.runner.location.as_deref(),
             Some("https://example.com/runner.tar.gz")
         );
-        assert_eq!(args.platform, Some(RunnerPlatform::LinuxArm64));
-        assert_eq!(args.labels.as_deref(), Some("self-hosted,linux"));
-        assert_eq!(args.org.as_deref(), Some("acme"));
-        assert!(args.enterprise.is_none());
+        assert_eq!(args.runner.platform, Some(RunnerPlatform::LinuxArm64));
+        assert_eq!(args.runner.labels.as_deref(), Some("self-hosted,linux"));
+        assert_eq!(args.runner.org.as_deref(), Some("acme"));
+        assert!(args.runner.enterprise.is_none());
         assert!(!args.no_configuration);
     }
 
@@ -400,11 +424,10 @@ mod tests {
 
     #[test]
     fn token_parses() {
-        let cli = Cli::try_parse_from(["octorun", "token", "--remove", "--org", "acme"]).unwrap();
+        let cli = Cli::try_parse_from(["octorun", "token", "--org", "acme"]).unwrap();
         let Command::Token(args) = cli.command else {
             panic!("expected token subcommand");
         };
-        assert!(args.remove);
         assert_eq!(args.org.as_deref(), Some("acme"));
         assert!(args.enterprise.is_none());
     }
@@ -426,10 +449,25 @@ mod tests {
             panic!("expected temp subcommand");
         };
         assert!(args.ephemeral);
-        assert_eq!(args.create.platform, Some(RunnerPlatform::MacosArm64));
+        assert_eq!(args.runner.platform, Some(RunnerPlatform::MacosArm64));
         assert_eq!(
-            args.create.location.as_deref(),
+            args.runner.location.as_deref(),
             Some("https://example.com/runner.zip")
+        );
+    }
+
+    #[test]
+    fn create_rejects_conflicting_scopes() {
+        assert!(
+            Cli::try_parse_from([
+                "octorun",
+                "create",
+                "--org",
+                "acme",
+                "--enterprise",
+                "acme-inc"
+            ])
+            .is_err()
         );
     }
 
