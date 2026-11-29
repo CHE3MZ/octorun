@@ -120,6 +120,10 @@ tasks:
       - cmd: cargo metadata --no-deps --quiet
       - cmd: cargo tree --edges features
       - cmd: cargo tree -d
+  check-typos:
+    desc: Look for typos
+    cmds:
+      - cmd: typos
   check-links:
     desc: Lint links
     cmds:
@@ -149,6 +153,7 @@ tasks:
     ignore_error: true
     cmds:
       - task: check-cargo
+      - task: check-typos
       - task: check-links
       - task: check-scripts
       - task: check-configs
