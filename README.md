@@ -78,7 +78,7 @@ cargo add octorun
 
 # Usage
 
-<a href="assets/screenshot.svg">
+<a href="assets/screenshot.png">
   <img src="assets/octocat.png" alt="notice" width="184" />
 </a>
 
