@@ -78,7 +78,9 @@ cargo add octorun
 
 # Usage
 
-<img src="assets/octocat.png" alt="notice" width="184" />
+<a href="assets/screenshot.svg">
+  <img src="assets/octocat.png" alt="notice" width="184" />
+</a>
 
 To get started run the `create` command to create a new runner in the current directory:
 
