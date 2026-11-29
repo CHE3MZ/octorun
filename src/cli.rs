@@ -80,6 +80,9 @@ pub enum Command {
     /// Monitor an active runner's logs.
     Monitor,
 
+    /// List all runners.
+    List(ListArgs),
+
     /// Create a temporary runner and remove it when stopped.
     Temp(TempArgs),
 }
@@ -152,6 +155,18 @@ pub struct RestartArgs {
     pub if_running: bool,
 }
 
+/// Options accepted by `octorun list`.
+#[derive(Debug, Clone, Args)]
+pub struct ListArgs {
+    /// List the runners at the Enterprise level with the enterprise's name.
+    #[arg(long, value_name = "ENTERPRISE", display_order = 10)]
+    pub enterprise: Option<String>,
+
+    /// List the runners at the Organization level with the organization's name.
+    #[arg(long, value_name = "ORG", display_order = 20)]
+    pub org: Option<String>,
+}
+
 /// Options accepted by `octorun temp`.
 #[derive(Debug, Clone, Args)]
 pub struct TempArgs {
@@ -165,8 +180,12 @@ pub struct TempArgs {
 }
 
 const ABOUT_TEXT: &str = "Create self hosted GitHub Actions runners";
-const ACCENT_BLUE: RgbColor = RgbColor(41, 184, 219);
-const HEADING_GREEN: RgbColor = RgbColor(35, 209, 139);
+const ACCENT_BLUE: RgbColor = to_rgb(crate::ui::ACCENT);
+const HEADING_GREEN: RgbColor = to_rgb(crate::ui::SUCCESS);
+
+const fn to_rgb(color: (u8, u8, u8)) -> RgbColor {
+    RgbColor(color.0, color.1, color.2)
+}
 
 /// Parse the command line, initialise logging, and run the selected command.
 pub(crate) fn entry() -> ExitCode {
@@ -188,10 +207,6 @@ pub(crate) fn entry() -> ExitCode {
             ExitCode::FAILURE
         }
     }
-}
-
-fn truecolor() -> bool {
-    std::env::var("COLORTERM").is_ok_and(|value| value == "truecolor" || value == "24bit")
 }
 
 fn accent_style(truecolor: bool) -> Style {
@@ -219,7 +234,7 @@ fn styles_for(truecolor: bool) -> Styles {
 }
 
 fn styles() -> Styles {
-    styles_for(truecolor())
+    styles_for(crate::ui::truecolor())
 }
 
 fn styled_about() -> String {
@@ -352,6 +367,16 @@ mod tests {
     fn monitor_parses() {
         let cli = Cli::try_parse_from(["octorun", "monitor"]).unwrap();
         assert!(matches!(cli.command, Command::Monitor));
+    }
+
+    #[test]
+    fn list_parses() {
+        let cli = Cli::try_parse_from(["octorun", "list", "--org", "acme"]).unwrap();
+        let Command::List(args) = cli.command else {
+            panic!("expected list subcommand");
+        };
+        assert_eq!(args.org.as_deref(), Some("acme"));
+        assert!(args.enterprise.is_none());
     }
 
     #[test]

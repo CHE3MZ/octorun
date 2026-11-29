@@ -100,6 +100,29 @@ impl Release {
     }
 }
 
+/// A self hosted runner registered with GitHub.
+#[derive(Debug, Clone, Deserialize)]
+#[non_exhaustive]
+pub struct SelfHostedRunner {
+    /// Unique identifier for the runner.
+    pub id: u64,
+    /// Runner name.
+    pub name: String,
+    /// Operating system, for example `Linux`.
+    pub os: String,
+    /// Connection status, `online` or `offline`.
+    pub status: String,
+    /// Whether the runner is currently running a job.
+    pub busy: bool,
+}
+
+/// The paginated response from the runners endpoint.
+#[derive(Deserialize)]
+struct RunnerList {
+    total_count: u64,
+    runners: Vec<SelfHostedRunner>,
+}
+
 /// GitHub REST client used for runner operations.
 pub struct Client {
     http: HttpClient,
@@ -225,6 +248,32 @@ impl Client {
             ));
         }
         Ok(token)
+    }
+
+    /// List the self hosted runners registered in `scope`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a request fails or the response is not successful.
+    pub fn runners(&self, scope: &Scope) -> Result<Vec<SelfHostedRunner>> {
+        let base = &self.base_url;
+        let scope = scope.path();
+        let mut runners = Vec::new();
+        let mut page = 1_u32;
+
+        loop {
+            let url = format!("{base}/{scope}/actions/runners?per_page=100&page={page}");
+            let list: RunnerList =
+                self.send(|token| Self::authorized(self.http.get(url.clone()), token))?;
+            let received = list.runners.len();
+            runners.extend(list.runners);
+            if received == 0 || runners.len() as u64 >= list.total_count {
+                break;
+            }
+            page += 1;
+        }
+
+        Ok(runners)
     }
 
     fn send<T: DeserializeOwned>(
@@ -579,5 +628,39 @@ mod tests {
         server.join().unwrap();
 
         assert!(matches!(error, Error::Api(_)));
+    }
+
+    #[test]
+    fn lists_self_hosted_runners_across_pages() {
+        let (base, server) = serve_sequence(vec![
+            (
+                "200 OK",
+                r#"{"total_count":2,"runners":[{"id":1,"name":"alpha","os":"Linux","status":"online","busy":false}]}"#
+                    .to_owned(),
+            ),
+            (
+                "200 OK",
+                r#"{"total_count":2,"runners":[{"id":2,"name":"beta","os":"Windows","status":"offline","busy":false}]}"#
+                    .to_owned(),
+            ),
+        ]);
+        let client = Client::with_base_url(base, "secret").unwrap();
+        let scope = Scope::Repository {
+            owner: "acme".to_owned(),
+            name: "app".to_owned(),
+        };
+
+        let runners = client.runners(&scope).unwrap();
+        let requests = server.join().unwrap();
+
+        assert_eq!(runners.len(), 2);
+        assert_eq!(runners[0].name, "alpha");
+        assert_eq!(runners[1].status, "offline");
+        assert!(
+            requests[0].starts_with("GET /repos/acme/app/actions/runners?per_page=100&page=1 ")
+        );
+        assert!(
+            requests[1].starts_with("GET /repos/acme/app/actions/runners?per_page=100&page=2 ")
+        );
     }
 }

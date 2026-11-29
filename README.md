@@ -104,6 +104,12 @@ to remove the runner run the `remove` command:
 octorun remove
 ```
 
+to list the runners registered with GitHub run the `list` command:
+
+```sh
+octorun list
+```
+
 if you want temporary runners run the `temp` command:
 
 ```sh

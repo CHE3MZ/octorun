@@ -9,7 +9,20 @@ use tracing::Level;
 
 const SPINNER_FRAMES: &[&str] = &["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
+/// Brand accent colour (cyan-blue), used for headings and table text.
+pub(crate) const ACCENT: (u8, u8, u8) = (41, 184, 219);
+/// Brand success colour (green), used for running runners.
+pub(crate) const SUCCESS: (u8, u8, u8) = (35, 209, 139);
+/// Failure colour (red), used for stopped runners.
+pub(crate) const FAILURE: (u8, u8, u8) = (255, 92, 92);
+
 static NEXT_ID: AtomicUsize = AtomicUsize::new(1);
+
+/// Whether the terminal reports truecolor support.
+#[must_use]
+pub(crate) fn truecolor() -> bool {
+    std::env::var("COLORTERM").is_ok_and(|value| value == "truecolor" || value == "24bit")
+}
 
 /// Return the next log sequence number.
 #[must_use]
