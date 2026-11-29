@@ -8,6 +8,7 @@ pub mod restart;
 pub mod start;
 pub mod stop;
 pub mod temp;
+pub mod token;
 
 mod cleanup;
 
@@ -32,6 +33,7 @@ pub fn run(cli: &Cli) -> Result<()> {
         Command::Restart(args) => restart::run(cli, args),
         Command::Monitor => monitor::run(cli),
         Command::List(args) => list::run(cli, args),
+        Command::Token(args) => token::run(cli, args),
         Command::Temp(args) => temp::run(cli, args),
     }
 }

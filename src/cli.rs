@@ -83,6 +83,9 @@ pub enum Command {
     /// List all runners.
     List(ListArgs),
 
+    /// Create a runner token.
+    Token(TokenArgs),
+
     /// Create a temporary runner and remove it when stopped.
     Temp(TempArgs),
 }
@@ -163,6 +166,22 @@ pub struct ListArgs {
     pub enterprise: Option<String>,
 
     /// List the runners at the Organization level with the organization's name.
+    #[arg(long, value_name = "ORG", display_order = 20)]
+    pub org: Option<String>,
+}
+
+/// Options accepted by `octorun token`.
+#[derive(Debug, Clone, Args)]
+pub struct TokenArgs {
+    /// Create a removal token instead of a registration token.
+    #[arg(long, display_order = 5)]
+    pub remove: bool,
+
+    /// Create the token at the Enterprise level with the enterprise's name.
+    #[arg(long, value_name = "ENTERPRISE", display_order = 10)]
+    pub enterprise: Option<String>,
+
+    /// Create the token at the Organization level with the organization's name.
     #[arg(long, value_name = "ORG", display_order = 20)]
     pub org: Option<String>,
 }
@@ -375,6 +394,17 @@ mod tests {
         let Command::List(args) = cli.command else {
             panic!("expected list subcommand");
         };
+        assert_eq!(args.org.as_deref(), Some("acme"));
+        assert!(args.enterprise.is_none());
+    }
+
+    #[test]
+    fn token_parses() {
+        let cli = Cli::try_parse_from(["octorun", "token", "--remove", "--org", "acme"]).unwrap();
+        let Command::Token(args) = cli.command else {
+            panic!("expected token subcommand");
+        };
+        assert!(args.remove);
         assert_eq!(args.org.as_deref(), Some("acme"));
         assert!(args.enterprise.is_none());
     }
