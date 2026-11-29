@@ -19,7 +19,7 @@
 
 ## Package managers
 
-<a href="https://github.com/CHE3MZ/homebrew-tools/blob/master/Formula/octorun.rb">
+<a href="https://raw.githubusercontent.com/CHE3MZ/homebrew-tools/master/Formula/octorun.rb">
   <img src="assets/homebrew.png" alt="homebrew" width="64" />
 </a>
 
