@@ -91,7 +91,7 @@ pub(crate) fn runner_url(host: &str, scope: &Scope) -> String {
 
 /// Deregister the runner in `dir` from GitHub.
 ///
-/// When `remove_token` is supplied it is passed straight to the configuration
+/// When `removal_token` is supplied it is passed straight to the configuration
 /// script, otherwise a removal token is requested through the API using
 /// `api_token`.
 ///
@@ -104,9 +104,9 @@ pub(crate) fn deregister(
     host: &str,
     scope: &Scope,
     api_token: Option<&str>,
-    remove_token: Option<&str>,
+    removal_token: Option<&str>,
 ) -> Result<()> {
-    if let Some(token) = explicit_token(remove_token) {
+    if let Some(token) = explicit_token(removal_token) {
         return config::remove(dir, &token);
     }
     let tokens = resolve_tokens_with(api_token, host)?;

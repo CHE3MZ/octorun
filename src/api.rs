@@ -32,7 +32,7 @@ pub struct CreateOptions {
     /// Registration token for the runner, skipping the GitHub API call.
     pub runner_token: Option<String>,
     /// Removal token for the runner, skipping the GitHub API call.
-    pub remove_token: Option<String>,
+    pub removal_token: Option<String>,
     /// Archive URL, archive path, or directory to install instead of downloading.
     pub location: Option<String>,
     /// Runner platform (defaults to the detected platform).
@@ -55,7 +55,7 @@ impl Default for CreateOptions {
             repo: None,
             token: None,
             runner_token: None,
-            remove_token: None,
+            removal_token: None,
             location: None,
             platform: None,
             labels: None,
@@ -106,8 +106,8 @@ impl CreateOptions {
 
     /// Set the runner removal token, skipping the GitHub API call.
     #[must_use]
-    pub fn remove_token(mut self, token: impl Into<String>) -> Self {
-        self.remove_token = Some(token.into());
+    pub fn removal_token(mut self, token: impl Into<String>) -> Self {
+        self.removal_token = Some(token.into());
         self
     }
 
@@ -270,7 +270,7 @@ impl Runner {
         let args = RemoveArgs {
             enterprise: self.options.enterprise.clone(),
             org: self.options.org.clone(),
-            removal_token: self.options.remove_token.clone(),
+            removal_token: self.options.removal_token.clone(),
         };
         let name = self.runner_dir.file_name().map_or_else(
             || self.options.name.clone(),
@@ -399,7 +399,7 @@ mod tests {
             .labels("self-hosted,linux")
             .token("secret")
             .runner_token("registration")
-            .remove_token("removal")
+            .removal_token("removal")
             .enterprise("acme-inc")
             .org("acme")
             .overwrite();
@@ -411,7 +411,7 @@ mod tests {
         assert_eq!(options.labels.as_deref(), Some("self-hosted,linux"));
         assert_eq!(options.token.as_deref(), Some("secret"));
         assert_eq!(options.runner_token.as_deref(), Some("registration"));
-        assert_eq!(options.remove_token.as_deref(), Some("removal"));
+        assert_eq!(options.removal_token.as_deref(), Some("removal"));
         assert_eq!(options.enterprise.as_deref(), Some("acme-inc"));
         assert_eq!(options.org.as_deref(), Some("acme"));
         assert!(options.overwrite);
