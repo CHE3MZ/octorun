@@ -273,9 +273,8 @@ fn is_alive(pid: u32) -> bool {
 
 #[cfg(unix)]
 fn is_alive(pid: u32) -> bool {
-    let pid = pid.to_string();
-    Command::new("kill")
-        .args(["-0", pid.as_str()])
+    Command::new("sh")
+        .args(["-c", &format!("kill -0 {pid}")])
         .output()
         .is_ok_and(|output| output.status.success())
 }
@@ -300,8 +299,9 @@ fn terminate(pid: u32) -> Result<()> {
 
 #[cfg(unix)]
 fn terminate(pid: u32) -> Result<()> {
-    let pid = pid.to_string();
-    let output = Command::new("kill").arg(&pid).output()?;
+    let output = Command::new("sh")
+        .args(["-c", &format!("kill {pid}")])
+        .output()?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);

@@ -25,7 +25,7 @@ tasks:
       - cmd: echo -----------------------------------------------------------------------
       - cmd: msb exec {{.SANDBOX_NAME}} -- uname
       - cmd: msb exec {{.SANDBOX_NAME}} -- apt update
-      - cmd: msb exec {{.SANDBOX_NAME}} -- apt install -y curl sudo git ca-certificates libicu-dev libssl-dev libstdc++6
+      - cmd: msb exec {{.SANDBOX_NAME}} -- apt install -y curl sudo git ca-certificates libicu-dev libssl-dev libstdc++6 procps
       - cmd: msb exec {{.SANDBOX_NAME}} -- curl -LsSf -o /tmp/install.sh https://raw.githubusercontent.com/CHE3MZ/octorun/master/scripts/install/install.sh
       - cmd: msb exec {{.SANDBOX_NAME}} -- sh /tmp/install.sh
       - cmd: msb exec {{.SANDBOX_NAME}} -- /root/.local/bin/octorun --version
