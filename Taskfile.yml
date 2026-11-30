@@ -4,6 +4,9 @@ includes:
   platform-test-windows:
     taskfile: ./scripts/tasks/platform-test-windows.yml
     flatten: true
+  platform-test-macos:
+    taskfile: ./scripts/tasks/platform-test-macos.yml
+    flatten: true
   platform-test-linux:
     taskfile: ./scripts/tasks/platform-test-linux.yml
     flatten: true

@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: '3'
+
+tasks:
+  platform-test-macos:
+    desc: Run the full feature test on MacOS via tart
+    silent: true
+    ignore_error: true
+    vars:
+      REPO: CHE3MZ/octorun
+      SANDBOX_VAL:
+        sh: openssl rand -hex 4
+      SANDBOX_NAME:
+        sh: echo octorun_test_{{.SANDBOX_VAL}}
+      SANDBOX_IMAGE: ghcr.io/cirruslabs/macos-tahoe-base:latest
+      RUNNER_TOKEN:
+        sh: octorun -r {{.REPO}} token
+      REMOVAL_TOKEN:
+        sh: octorun -r {{.REPO}} token --kind removal
+      TEST_PATH_OCTORUN: /Users/admin/octorun/ # The macos base image already comes with a gh runner in admin titled "actions-runner" which is why a separate folder is needed for this run
+    cmds:
+      - echo sandbox {{.SANDBOX_NAME}}
+      - cmd: 'if [ -z "{{.RUNNER_TOKEN}}" ]; then echo "missing runner token"; exit 1; fi'
+      - cmd: tart clone {{.SANDBOX_IMAGE}} {{.SANDBOX_NAME}}
+      - cmd: nohup tart run {{.SANDBOX_NAME}} --no-graphics >/dev/null 2>&1 & # tart runs a VM in the foreground by default so manual background assignment is needed
+      - cmd: 'for i in $(seq 1 60); do tart exec {{.SANDBOX_NAME}} true >/dev/null 2>&1 && break; sleep 2; done' # wait up to two minutes for the VM to boot and the guest agent to answer
+      - cmd: echo -----------------------------------------------------------------------
+      - cmd: tart exec {{.SANDBOX_NAME}} uname
+      - cmd: tart exec {{.SANDBOX_NAME}} brew install che3mz/tools/octorun # the base edition of the tahoe image comes with brew preconfigured
+      - cmd: tart exec {{.SANDBOX_NAME}} octorun --version
+      - cmd: tart exec {{.SANDBOX_NAME}} octorun --dir {{.TEST_PATH_OCTORUN}} --name {{.SANDBOX_NAME}} create --repo {{.REPO}} --runner-token {{.RUNNER_TOKEN}}
+      - cmd: tart exec {{.SANDBOX_NAME}} sh -c "octorun --dir {{.TEST_PATH_OCTORUN}} --name {{.SANDBOX_NAME}} start; sleep 5; echo '--- log after start ---'; cat {{.TEST_PATH_OCTORUN}}{{.SANDBOX_NAME}}/.octorun.log; octorun --dir {{.TEST_PATH_OCTORUN}} --name {{.SANDBOX_NAME}} restart; sleep 5; echo '--- log after restart ---'; cat {{.TEST_PATH_OCTORUN}}{{.SANDBOX_NAME}}/.octorun.log; octorun --dir {{.TEST_PATH_OCTORUN}} --name {{.SANDBOX_NAME}} stop"
+      - cmd: tart exec {{.SANDBOX_NAME}} octorun --dir {{.TEST_PATH_OCTORUN}} --name {{.SANDBOX_NAME}} remove --repo {{.REPO}} --removal-token {{.REMOVAL_TOKEN}}
+      - cmd: echo -----------------------------------------------------------------------
+      - cmd: tart stop {{.SANDBOX_NAME}}
+      - cmd: tart delete {{.SANDBOX_NAME}}
+      # The MacOS base image should not be pruned because of how large it is
+      # Re-downloading the image would take a lot of time; so pruning should be avoided
