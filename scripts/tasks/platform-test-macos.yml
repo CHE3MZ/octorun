@@ -13,7 +13,7 @@ tasks:
         sh: openssl rand -hex 4
       SANDBOX_NAME:
         sh: echo octorun_test_{{.SANDBOX_VAL}}
-      SANDBOX_IMAGE: ghcr.io/cirruslabs/macos-tahoe-base:latest
+      SANDBOX_IMAGE: ghcr.io/cirruslabs/macos-sequoia-base:latest
       RUNNER_TOKEN:
         sh: octorun -r {{.REPO}} token
       REMOVAL_TOKEN:
