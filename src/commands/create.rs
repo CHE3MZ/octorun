@@ -229,7 +229,7 @@ fn prepare_dir(cli: &Cli, args: &RunnerArgs, cancel: Option<&AtomicBool>) -> Res
     Ok(runner_dir)
 }
 
-fn resolve_platform(args: &RunnerArgs) -> Result<RunnerPlatform> {
+pub(crate) fn resolve_platform(args: &RunnerArgs) -> Result<RunnerPlatform> {
     match args.platform {
         Some(platform) => Ok(platform),
         None => RunnerPlatform::detect(),

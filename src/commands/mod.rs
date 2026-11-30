@@ -11,6 +11,7 @@ pub mod temp;
 pub mod token;
 
 mod cleanup;
+mod dry_run;
 
 use std::path::{Path, PathBuf};
 
@@ -25,6 +26,10 @@ use crate::runner::config;
 ///
 /// Returns an error if the selected subcommand fails.
 pub fn run(cli: &Cli) -> Result<()> {
+    if cli.dry_run {
+        return dry_run::run(cli);
+    }
+
     match &cli.command {
         Command::Create(args) => create::run(cli, args),
         Command::Remove(args) => remove::run(cli, args),

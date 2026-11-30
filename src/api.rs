@@ -174,6 +174,7 @@ impl CreateOptions {
             dir: self.dir.clone(),
             repo: self.repo.clone(),
             token: self.token.clone(),
+            dry_run: false,
             command,
         }
     }
@@ -286,6 +287,7 @@ impl Runner {
             dir: self.runner_dir.parent().map(Path::to_path_buf),
             repo: self.options.repo.clone(),
             token: self.options.token.clone(),
+            dry_run: false,
             command: Command::Remove(args.clone()),
         };
         commands::remove::run(&cli, &args)

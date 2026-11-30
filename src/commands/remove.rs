@@ -68,7 +68,7 @@ fn remove_with(
     Ok(())
 }
 
-fn config_script(dir: &Path) -> PathBuf {
+pub(crate) fn config_script(dir: &Path) -> PathBuf {
     dir.join(if cfg!(windows) {
         "config.cmd"
     } else {

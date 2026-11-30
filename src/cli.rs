@@ -16,6 +16,10 @@ pub struct Cli {
     #[arg(short, long, global = true, display_order = 100)]
     pub verbose: bool,
 
+    /// Show what a command would do without making any changes.
+    #[arg(long, global = true, display_order = 90)]
+    pub dry_run: bool,
+
     /// Custom name for the runner (defaults to "actions-runner").
     #[arg(
         short,
@@ -290,6 +294,13 @@ mod tests {
         assert!(cli.token.is_none());
         assert!(cli.dir.is_none());
         assert!(!cli.verbose);
+        assert!(!cli.dry_run);
+    }
+
+    #[test]
+    fn dry_run_parses() {
+        let cli = Cli::try_parse_from(["octorun", "--dry-run", "create"]).unwrap();
+        assert!(cli.dry_run);
     }
 
     #[test]
