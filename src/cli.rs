@@ -17,7 +17,7 @@ pub struct Cli {
     pub verbose: bool,
 
     /// Show what a command would do without making any changes.
-    #[arg(long, global = true, display_order = 90)]
+    #[arg(short = 'D', long, global = true, display_order = 1000)]
     pub dry_run: bool,
 
     /// Custom name for the runner (defaults to "actions-runner").
@@ -300,6 +300,9 @@ mod tests {
     #[test]
     fn dry_run_parses() {
         let cli = Cli::try_parse_from(["octorun", "--dry-run", "create"]).unwrap();
+        assert!(cli.dry_run);
+
+        let cli = Cli::try_parse_from(["octorun", "-D", "create"]).unwrap();
         assert!(cli.dry_run);
     }
 
