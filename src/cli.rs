@@ -16,7 +16,7 @@ pub struct Cli {
     #[arg(short, long, global = true, display_order = 100)]
     pub verbose: bool,
 
-    /// Show what a command would do without making any changes.
+    /// Preview a command.
     #[arg(short = 'D', long, global = true, display_order = 1000)]
     pub dry_run: bool,
 
