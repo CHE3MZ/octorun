@@ -5,24 +5,35 @@ use std::process::Command;
 
 use crate::error::{Error, Result};
 
-const TOKEN_ENV_VARS: [&str; 2] = ["GH_TOKEN", "GITHUB_TOKEN"];
+const GITHUB_TOKEN_ENV_VARS: [&str; 2] = ["GH_TOKEN", "GITHUB_TOKEN"];
+const ENTERPRISE_TOKEN_ENV_VARS: [&str; 2] = ["GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"];
 
 /// Find GitHub tokens for `host`, in the order they should be tried.
 ///
-/// `GH_TOKEN` and `GITHUB_TOKEN` come first, then the token from
-/// `gh auth token`. Duplicate tokens are removed.
+/// Tokens are scoped by host, like the GitHub CLI:
+/// `GH_TOKEN` and `GITHUB_TOKEN` apply to `github.com`, and
+/// `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN` apply to other hosts.
+/// The token from `gh auth token` is tried last. Duplicate tokens are removed.
 ///
 /// # Errors
 ///
 /// Returns [`Error::MissingToken`] when no token can be found.
 pub fn resolve_tokens(host: &str) -> Result<Vec<String>> {
-    let env_tokens = TOKEN_ENV_VARS
+    let env_tokens = token_env_vars(host)
         .iter()
         .filter_map(|name| env::var(name).ok())
         .map(|value| value.trim().to_owned())
         .filter(|value| !value.is_empty());
 
     collect_tokens(env_tokens.chain(token_from_gh(host)))
+}
+
+fn token_env_vars(host: &str) -> &'static [&'static str] {
+    if host == "github.com" {
+        &GITHUB_TOKEN_ENV_VARS
+    } else {
+        &ENTERPRISE_TOKEN_ENV_VARS
+    }
 }
 
 fn collect_tokens(tokens: impl IntoIterator<Item = String>) -> Result<Vec<String>> {
@@ -107,8 +118,20 @@ fn push_unique(tokens: &mut Vec<String>, token: String) {
 mod tests {
     use std::ffi::OsStr;
 
-    use super::{collect_tokens, gh_command, push_unique, resolve_tokens_with, token_from_output};
+    use super::{
+        collect_tokens, gh_command, push_unique, resolve_tokens_with, token_env_vars,
+        token_from_output,
+    };
     use crate::error::Error;
+
+    #[test]
+    fn scopes_token_environment_variables_by_host() {
+        assert_eq!(token_env_vars("github.com"), ["GH_TOKEN", "GITHUB_TOKEN"]);
+        assert_eq!(
+            token_env_vars("github.example.com"),
+            ["GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"]
+        );
+    }
 
     #[test]
     fn deduplicates_tokens_in_order() {

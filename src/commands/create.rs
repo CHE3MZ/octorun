@@ -12,6 +12,7 @@ use crate::github::{Client, Scope, TokenKind, resolve_tokens_with};
 use crate::runner::RunnerPlatform;
 use crate::runner::config::{self, Options};
 use crate::runner::install;
+use crate::runner::process;
 
 /// Details about a runner that was just created.
 #[derive(Debug)]
@@ -35,8 +36,8 @@ pub fn run(cli: &Cli, args: &CreateArgs) -> Result<()> {
     let mut guard = DirGuard::new(runner_dir(cli));
 
     if args.no_configuration {
-        let runner_dir = prepare_dir(cli, &args.runner, Some(&cancelled))?;
         let platform = resolve_platform(&args.runner)?;
+        let runner_dir = prepare_dir(cli, &args.runner, Some(&cancelled))?;
         let api = Client::anonymous("github.com")?;
         install_runner(&api, &args.runner, &runner_dir, platform, Some(&cancelled))?;
 
@@ -49,7 +50,7 @@ pub fn run(cli: &Cli, args: &CreateArgs) -> Result<()> {
         return Ok(());
     }
 
-    let context = prepare(cli, &args.runner, false, Some(&cancelled), false)?;
+    let context = prepare(cli, &args.runner, false, Some(&cancelled), true)?;
     guard.disarm();
 
     tracing::info!(
@@ -63,7 +64,7 @@ pub fn run(cli: &Cli, args: &CreateArgs) -> Result<()> {
 /// Install and configure a runner, returning the details needed to manage it.
 ///
 /// `cancel` lets a caller stop long downloads, and `cleanup_on_error` removes
-/// the runner directory and registration when setup fails after registration.
+/// the runner directory and any registration when setup fails.
 ///
 /// # Errors
 ///
@@ -105,7 +106,7 @@ pub(crate) fn prepare_with(
     cleanup_on_error: bool,
     client_for: impl FnOnce(&Cli, &str) -> Result<Client>,
 ) -> Result<Context> {
-    let runner_dir = prepare_dir(cli, args, cancel)?;
+    check_dir(cli, args)?;
 
     let (host, scope) = super::resolve_repository(
         cli,
@@ -123,8 +124,12 @@ pub(crate) fn prepare_with(
     };
     check_existing_runner(&api, cli, args, &scope)?;
 
+    let release_api = release_client(&host, args.location.as_deref())?;
+    let runner_dir = prepare_dir(cli, args, cancel)?;
+
     prepare_runner(
         &api,
+        release_api.as_ref(),
         cli,
         args,
         runner_dir,
@@ -136,6 +141,15 @@ pub(crate) fn prepare_with(
         cleanup_on_error,
         cancel,
     )
+}
+
+/// The runner binaries are published on github.com even for enterprise scopes.
+fn release_client(host: &str, location: Option<&str>) -> Result<Option<Client>> {
+    if location.is_none() && host != "github.com" {
+        Ok(Some(Client::anonymous("github.com")?))
+    } else {
+        Ok(None)
+    }
 }
 
 /// Fail early when a runner with the same name is already registered.
@@ -158,6 +172,7 @@ fn check_existing_runner(api: &Client, cli: &Cli, args: &RunnerArgs, scope: &Sco
 #[allow(clippy::too_many_arguments)]
 fn prepare_runner(
     api: &Client,
+    release_api: Option<&Client>,
     cli: &Cli,
     args: &RunnerArgs,
     runner_dir: PathBuf,
@@ -169,7 +184,18 @@ fn prepare_runner(
     cleanup_on_error: bool,
     cancel: Option<&AtomicBool>,
 ) -> Result<Context> {
-    install_runner(api, args, &runner_dir, platform, cancel)?;
+    if let Err(error) = install_runner(
+        release_api.unwrap_or(api),
+        args,
+        &runner_dir,
+        platform,
+        cancel,
+    ) {
+        if cleanup_on_error {
+            cleanup_partial(&runner_dir, host, &scope, cli.token.as_deref());
+        }
+        return Err(error);
+    }
 
     check_cancel(cancel)?;
     let registration_token = match super::explicit_token(args.runner_token.as_deref()) {
@@ -206,21 +232,32 @@ fn prepare_runner(
     })
 }
 
-fn prepare_dir(cli: &Cli, args: &RunnerArgs, cancel: Option<&AtomicBool>) -> Result<PathBuf> {
+fn check_dir(cli: &Cli, args: &RunnerArgs) -> Result<PathBuf> {
     validate_name(&cli.name)?;
+    let runner_dir = runner_dir(cli);
+    if runner_dir.exists() && !args.overwrite {
+        return Err(Error::Config(format!(
+            "runner directory `{}` already exists; use --overwrite to replace it",
+            runner_dir.display()
+        )));
+    }
+    Ok(runner_dir)
+}
+
+fn prepare_dir(cli: &Cli, args: &RunnerArgs, cancel: Option<&AtomicBool>) -> Result<PathBuf> {
+    let runner_dir = check_dir(cli, args)?;
     check_cancel(cancel)?;
 
-    let runner_dir = runner_dir(cli);
     if let Some(parent) = runner_dir.parent() {
         fs::create_dir_all(parent)?;
     }
 
     if runner_dir.exists() {
-        if !args.overwrite {
-            return Err(Error::Config(format!(
-                "runner directory `{}` already exists; use --overwrite to replace it",
-                runner_dir.display()
-            )));
+        if let Some(pid) = process::stop_if_running(&runner_dir)? {
+            tracing::debug!(
+                "stopped runner `{}` (pid {pid}) before replacing it",
+                cli.name
+            );
         }
         fs::remove_dir_all(&runner_dir)?;
         tracing::info!("removed existing runner directory {}", runner_dir.display());
@@ -290,12 +327,12 @@ mod tests {
     use flate2::write::GzEncoder;
 
     use super::{
-        install_runner, prepare_dir, prepare_runner, prepare_with, resolve_platform,
-        write_gitignore,
+        install_runner, prepare_dir, prepare_runner, prepare_with, release_client,
+        resolve_platform, write_gitignore,
     };
     use crate::cli::{Cli, Command, RunnerArgs};
     use crate::github::{Client, Scope};
-    use crate::runner::RunnerPlatform;
+    use crate::runner::{RunnerPlatform, process};
 
     fn create_args(dir: &Path, archive: &Path) -> (Cli, RunnerArgs) {
         let cli = Cli::try_parse_from([
@@ -490,6 +527,7 @@ mod tests {
 
         let context = prepare_runner(
             &client,
+            None,
             &cli,
             &args,
             runner_dir.clone(),
@@ -569,6 +607,7 @@ mod tests {
 
         let error = prepare_runner(
             &client,
+            None,
             &cli,
             &args,
             runner_dir.clone(),
@@ -597,6 +636,7 @@ mod tests {
 
         let error = prepare_runner(
             &client,
+            None,
             &cli,
             &args,
             runner_dir.clone(),
@@ -674,5 +714,137 @@ mod tests {
         let recorded = fs::read_to_string(runner_dir.join("args.txt")).unwrap();
         assert!(recorded.contains("--token"));
         assert!(recorded.contains("supplied-registration-token"));
+    }
+
+    fn sleeping_run_script() -> &'static str {
+        #[cfg(unix)]
+        {
+            "#!/bin/sh\nexec sleep 30\n"
+        }
+        #[cfg(windows)]
+        {
+            "@ping -n 30 127.0.0.1 >NUL\r\n"
+        }
+    }
+
+    fn write_run_script(dir: &Path) {
+        let path = dir.join(if cfg!(windows) { "run.cmd" } else { "run.sh" });
+        fs::write(&path, sleeping_run_script()).unwrap();
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+
+            let mut permissions = fs::metadata(&path).unwrap().permissions();
+            permissions.set_mode(0o755);
+            fs::set_permissions(&path, permissions).unwrap();
+        }
+    }
+
+    #[test]
+    fn checks_the_directory_before_calling_the_api() {
+        let dir = tempfile::tempdir().unwrap();
+        let runner_dir = dir.path().join("runner");
+        fs::create_dir_all(&runner_dir).unwrap();
+        fs::write(runner_dir.join("marker"), b"keep").unwrap();
+        let (cli, args) = create_args(dir.path(), &dir.path().join("runner.tar.gz"));
+
+        let error = prepare_with(&cli, &args, false, None, true, |_, _| {
+            panic!("the API must not be called when the directory exists")
+        })
+        .unwrap_err();
+
+        assert!(matches!(error, crate::error::Error::Config(_)));
+        assert!(runner_dir.join("marker").exists());
+    }
+
+    #[test]
+    fn keeps_an_existing_directory_when_validation_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let runner_dir = dir.path().join("runner");
+        fs::create_dir_all(&runner_dir).unwrap();
+        fs::write(runner_dir.join("marker"), b"keep").unwrap();
+        let cli = Cli::try_parse_from([
+            "octorun",
+            "-r",
+            "not-a-repo",
+            "-d",
+            dir.path().to_str().unwrap(),
+            "-n",
+            "runner",
+            "create",
+            "-o",
+        ])
+        .unwrap();
+        let Command::Create(args) = &cli.command else {
+            panic!("expected create");
+        };
+
+        let error = prepare_with(&cli, &args.runner, false, None, true, |_, _| {
+            panic!("the API must not be called when the repository is invalid")
+        })
+        .unwrap_err();
+
+        assert!(matches!(error, crate::error::Error::Config(_)));
+        assert!(runner_dir.join("marker").exists());
+    }
+
+    #[test]
+    fn cleans_up_when_installation_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let bad_archive = dir.path().join("runner.rar");
+        fs::write(&bad_archive, b"not an archive").unwrap();
+        let (cli, args) = create_args(dir.path(), &bad_archive);
+        let runner_dir = dir.path().join("runner");
+        let client = Client::anonymous("github.com").unwrap();
+
+        let error = prepare_runner(
+            &client,
+            None,
+            &cli,
+            &args,
+            runner_dir.clone(),
+            "github.com",
+            Scope::Organization("acme".to_owned()),
+            "https://github.com/acme".to_owned(),
+            RunnerPlatform::LinuxAmd64,
+            false,
+            true,
+            None,
+        )
+        .unwrap_err();
+
+        assert!(matches!(error, crate::error::Error::UnsupportedArchive(_)));
+        assert!(!runner_dir.exists());
+    }
+
+    #[test]
+    fn stops_a_running_runner_before_replacing_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let runner_dir = dir.path().join("runner");
+        fs::create_dir_all(&runner_dir).unwrap();
+        write_run_script(&runner_dir);
+        let mut child = process::spawn(&runner_dir).unwrap();
+        let (cli, mut args) = create_args(dir.path(), &dir.path().join("runner.tar.gz"));
+        args.overwrite = true;
+
+        assert_eq!(prepare_dir(&cli, &args, None).unwrap(), runner_dir);
+        assert!(!runner_dir.exists());
+        let _ = child.wait();
+    }
+
+    #[test]
+    fn downloads_the_runner_release_from_github_for_enterprise_hosts() {
+        assert!(release_client("github.com", None).unwrap().is_none());
+        assert!(
+            release_client("github.example.com", Some("runner.tar.gz"))
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            release_client("github.example.com", None)
+                .unwrap()
+                .is_some()
+        );
     }
 }

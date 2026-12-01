@@ -73,6 +73,7 @@ pub(crate) fn run(cli: &Cli) -> Result<()> {
 }
 
 fn create(cli: &Cli, args: &RunnerArgs, ephemeral: bool) -> Result<()> {
+    super::validate_name(&cli.name)?;
     let (host, scope) = resolve_repository(
         cli,
         args.scope.org.as_deref(),
@@ -110,6 +111,7 @@ fn create(cli: &Cli, args: &RunnerArgs, ephemeral: bool) -> Result<()> {
 }
 
 fn download(cli: &Cli, args: &RunnerArgs) -> Result<()> {
+    super::validate_name(&cli.name)?;
     let platform = resolve_platform(args)?;
     tracing::info!(
         "would download the latest {} runner to {} without registering",

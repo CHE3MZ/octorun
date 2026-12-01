@@ -31,8 +31,7 @@ fn kind(token_type: TokenType) -> TokenKind {
 
 fn print_token(api: &Client, scope: &Scope, kind: TokenKind) -> Result<()> {
     let token = api.runner_token(scope, kind)?;
-    println!("{token}");
-    Ok(())
+    super::write_stdout(&token)
 }
 
 #[cfg(test)]

@@ -13,6 +13,7 @@ pub mod token;
 mod cleanup;
 mod dry_run;
 
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use crate::cli::{Cli, Command};
@@ -65,6 +66,26 @@ pub(crate) fn runner_dir(cli: &Cli) -> PathBuf {
         .clone()
         .unwrap_or_else(|| PathBuf::from("."))
         .join(&cli.name)
+}
+
+/// Write `text` and a newline to stdout.
+///
+/// A closed stdout (for example `octorun list | head`) does not count as an error.
+pub(crate) fn write_stdout(text: &str) -> Result<()> {
+    let mut stdout = io::stdout().lock();
+    write_line(&mut stdout, text)?;
+    match stdout.flush() {
+        Err(error) if error.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+        Err(error) => Err(error.into()),
+        Ok(()) => Ok(()),
+    }
+}
+
+fn write_line(writer: &mut impl Write, text: &str) -> io::Result<()> {
+    match writeln!(writer, "{text}") {
+        Err(error) if error.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+        result => result,
+    }
 }
 
 pub(crate) fn scope_for(
@@ -154,11 +175,42 @@ mod tests {
 
     use super::{
         deregister, deregister_with, explicit_token, runner_dir, runner_url, scope_for,
-        validate_name,
+        validate_name, write_line,
     };
     use crate::cli::Cli;
     use crate::error::Error;
     use crate::github::{Client, Repository, Scope};
+
+    struct FailingWriter(std::io::ErrorKind);
+
+    impl Write for FailingWriter {
+        fn write(&mut self, _buffer: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::from(self.0))
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn treats_a_broken_pipe_as_success() {
+        let mut writer = FailingWriter(std::io::ErrorKind::BrokenPipe);
+        assert!(write_line(&mut writer, "hello").is_ok());
+    }
+
+    #[test]
+    fn reports_other_write_errors() {
+        let mut writer = FailingWriter(std::io::ErrorKind::Other);
+        assert!(write_line(&mut writer, "hello").is_err());
+    }
+
+    #[test]
+    fn writes_a_line() {
+        let mut buffer = Vec::new();
+        write_line(&mut buffer, "hello").unwrap();
+        assert_eq!(buffer, b"hello\n");
+    }
 
     #[test]
     fn rejects_unsafe_runner_names() {

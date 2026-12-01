@@ -43,6 +43,7 @@ pub(crate) fn run_interactive(dir: &Path, name: &str, cancelled: &AtomicBool) ->
             } else {
                 tracing::warn!("runner `{name}` exited with {status}");
             }
+            let _ = process::remove_pid(dir);
         }
         process::WaitOutcome::Cancelled => {
             tracing::info!("stopping runner `{name}`");
@@ -143,6 +144,8 @@ mod tests {
         write_run_script(&runner, instant_script());
 
         run_interactive(&runner, "runner", &AtomicBool::new(false)).unwrap();
+
+        assert!(!runner.join(".octorun.pid").exists());
     }
 
     #[test]

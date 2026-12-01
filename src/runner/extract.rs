@@ -246,4 +246,32 @@ mod tests {
         assert!(!dir.path().join("escape.txt").exists());
         assert!(!dest.join("escape.txt").exists());
     }
+
+    #[test]
+    fn skips_tar_entries_that_escape_destination() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = dir.path().join("runner.tar.gz");
+        {
+            let file = File::create(&archive).unwrap();
+            let encoder = GzEncoder::new(file, Compression::fast());
+            let mut builder = tar::Builder::new(encoder);
+
+            let data = b"x";
+            let mut header = tar::Header::new_gnu();
+            header.set_size(data.len() as u64);
+            header.set_mode(0o644);
+            header.as_old_mut().name[.."../escape.txt".len()].copy_from_slice(b"../escape.txt");
+            header.set_cksum();
+            builder.append(&header, &data[..]).unwrap();
+
+            let encoder = builder.into_inner().unwrap();
+            encoder.finish().unwrap();
+        }
+
+        let dest = dir.path().join("out");
+        let _ = extract(&archive, &dest);
+
+        assert!(!dir.path().join("escape.txt").exists());
+        assert!(!dest.join("escape.txt").exists());
+    }
 }

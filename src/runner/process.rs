@@ -237,7 +237,7 @@ fn write_pid(dir: &Path, pid: u32) -> Result<()> {
     Ok(())
 }
 
-fn remove_pid(dir: &Path) -> Result<()> {
+pub(crate) fn remove_pid(dir: &Path) -> Result<()> {
     match fs::remove_file(pid_path(dir)) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),

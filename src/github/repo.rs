@@ -111,13 +111,15 @@ impl Repository {
         let url = url.trim();
         let (host, path) = if let Some(rest) = url.strip_prefix("git@") {
             rest.split_once(':').ok_or_else(|| Self::invalid(url))?
-        } else if let Some(rest) = url.strip_prefix("ssh://git@") {
-            rest.split_once('/').ok_or_else(|| Self::invalid(url))?
+        } else if let Some(rest) = url.strip_prefix("ssh://") {
+            let (authority, path) = split_authority(rest).ok_or_else(|| Self::invalid(url))?;
+            (strip_ssh_port(strip_user(authority)), path)
         } else if let Some(rest) = url
             .strip_prefix("https://")
             .or_else(|| url.strip_prefix("http://"))
         {
-            rest.split_once('/').ok_or_else(|| Self::invalid(url))?
+            let (authority, path) = split_authority(rest).ok_or_else(|| Self::invalid(url))?;
+            (strip_user(authority), path)
         } else {
             return Err(Self::invalid(url));
         };
@@ -169,6 +171,23 @@ impl Repository {
 
         let url = String::from_utf8(output.stdout).ok()?;
         Self::from_remote_url(url.trim()).ok()
+    }
+}
+
+fn split_authority(rest: &str) -> Option<(&str, &str)> {
+    rest.split_once('/')
+}
+
+fn strip_user(authority: &str) -> &str {
+    authority
+        .rsplit_once('@')
+        .map_or(authority, |(_, host)| host)
+}
+
+fn strip_ssh_port(host: &str) -> &str {
+    match host.rsplit_once(':') {
+        Some((host, port)) if !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) => host,
+        _ => host,
     }
 }
 
@@ -240,6 +259,23 @@ mod tests {
     #[test]
     fn rejects_unknown_remote_forms() {
         assert!(Repository::from_remote_url("file:///tmp/app").is_err());
+    }
+
+    #[test]
+    fn strips_userinfo_and_ssh_ports() {
+        let repo =
+            Repository::from_remote_url("https://user:pass@github.com/acme/app.git").unwrap();
+        assert_eq!(repo.host(), "github.com");
+        assert_eq!(repo.to_string(), "acme/app");
+
+        let repo = Repository::from_remote_url("ssh://git@github.example.com:22/acme/app").unwrap();
+        assert_eq!(repo.host(), "github.example.com");
+
+        let repo = Repository::from_remote_url("ssh://acme@github.example.com/acme/app").unwrap();
+        assert_eq!(repo.host(), "github.example.com");
+
+        let repo = Repository::from_remote_url("https://github.example.com:8443/acme/app").unwrap();
+        assert_eq!(repo.host(), "github.example.com:8443");
     }
 
     #[test]

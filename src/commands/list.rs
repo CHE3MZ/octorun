@@ -33,8 +33,7 @@ fn report(api: &Client, scope: &Scope) -> Result<()> {
     }
 
     let palette = colors_enabled().then(Palette::for_terminal);
-    println!("{}", render(&runners, palette));
-    Ok(())
+    super::write_stdout(&render(&runners, palette).to_string())
 }
 
 /// A row in the runner table.
