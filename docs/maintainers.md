@@ -82,4 +82,4 @@ run and gh workflow run to run a workflow manually)
 
 ## Contributing
 
-if you want to contribute to the project, you can fork the original repo and check out [this guide for making a PR](.github\contributing.md) :D
+if you want to contribute to the project, you can fork the original repo and check out [this guide for making a PR](https://github.com/CHE3MZ/octorun/blob/master/.github/contributing.md) :D
