@@ -7,6 +7,11 @@ copyright: Copyright (c) 2026 CHE3MZ
 
 nav:
   - Home: index.md
+  - Docs:
+    - Installation: installation.md
+    - Usage: usage.md
+    - Authentication: authentication.md
+    - Maintainer's guide: maintainers.md
   - Coverage: https://coveralls.io/github/CHE3MZ/octorun?branch=master
   - Crates.io: https://crates.io/crates/octorun
   - API Docs: https://docs.rs/octorun/latest/octorun/
