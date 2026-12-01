@@ -140,6 +140,13 @@ octorun help
 octorun create --no-configuration
 ```
 
+# Documentation
+
+You can find the full docs [here](https://che3mz.github.io/octorun/)!
+- [Usage](https://che3mz.github.io/octorun/usage/)
+- [Authentication](https://che3mz.github.io/octorun/authentication/)
+- [Maintainer's Guide](https://che3mz.github.io/octorun/maintainers/)
+
 # Development
 
 <img src="assets/development.png" alt="development" width="210" />
@@ -169,7 +176,7 @@ task ops
 Besides local testing, the project's code quality etc. is also measured in 
 cloud CI with [github actions](https://github.com/CHE3MZ/octorun/actions), the coverage is uploaded to the projects 
 [coveralls repo](https://coveralls.io/github/CHE3MZ/octorun?branch=master) on coveralls. These sort of stuff help with keeping all of the 
-changes that are made high quality and well tested with every new change.
+changes that are made high quality and well tested with every new change. Please refer to the [Maintainer's Guide](https://che3mz.github.io/octorun/maintainers/) for more information.
 
 # License
 
