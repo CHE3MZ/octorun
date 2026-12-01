@@ -7,13 +7,11 @@ MANIFEST="Cargo.toml"
 LOCKFILE="Cargo.lock"
 
 # Get the new version
-NEW_VERSION=$(gitagger next)
-NEW_VERSION=${NEW_VERSION#v}
-NEW_VERSION_WITH_V=$(gitagger next)
+NEW_VERSION_WITH_V=${GITAGGER_TAG:-}
+NEW_VERSION=${NEW_VERSION_WITH_V#v}
 
-# Validate version
-if [ -z "$NEW_VERSION" ]; then
-	echo "Error: version command returned an empty value."
+if [ -z "$NEW_VERSION_WITH_V" ]; then
+	echo "Error: GITAGGER_TAG is empty. is this running as a gitagger hook?"
 	exit 1
 fi
 
