@@ -84,7 +84,7 @@ jobs:
           use-cache: false
       - name: Install cargo-zigbuild
         if: matrix.zigbuild
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-zigbuild
       - name: Build
@@ -148,7 +148,7 @@ jobs:
           pattern: artifacts-*
           path: dist
           merge-multiple: true
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: git-cliff@2.14.2
       - name: Generate release notes
