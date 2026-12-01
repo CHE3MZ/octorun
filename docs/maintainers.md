@@ -1,23 +1,23 @@
 # Maintainer's guide
 
-This is a short guide for maintainers of the project, be it humans or agents 
-working on the project, this guide must be followed in order to keep the code 
+This is a short guide for maintainers of the project, be it humans or agents
+working on the project. This guide must be followed in order to keep the code
 high quality!
 
 ## Requirements
 
-You will need these tools in order to be able to run all of the devops 
+You will need these tools in order to be able to run all of the DevOps
 workflows for this project!
 
 #### Essentials:
 
 * taskfile (go-task)
-* A GitHub account (if you have forked the project you need to enable actions manually in the eactions page of your fork)
+* A GitHub account (if you have forked the project you need to enable actions manually in the Actions page of your fork)
 * The base Rust toolchain (rust + cargo) (rustup is recommended for managing these)
 * Git
-* The github CLI (gh)
+* The GitHub CLI (gh)
 * MkDocs (material for mkdocs)
-* sh or bash (if you are on windows use busybox (you can install it via scoop, run `scoop install busybox`) )
+* sh or bash (if you are on Windows, use busybox, you can install it via scoop with `scoop install busybox`)
 
 #### Optional but highly recommended:
 
@@ -43,6 +43,7 @@ workflows for this project!
 * taplo
 * lychee
 * uv
+* fd
 
 #### Optional
 
@@ -50,36 +51,51 @@ workflows for this project!
 * coveralls CLI
 * scorecard
 * opengrep
+* jq
+* gron
+
+#### Platform test tools
+
+The platform test tasks run in a VM and need a VM tool:
+
+* `msb` for `task platform-test-linux` (works on macos windows and linux)
+* `wsb` for `task platform-test-windows` (only works on windows)
+* `tart` for `task platform-test-macos` (only works on macos)
+
+The tasks also use `openssl` on macOS, `jq` on Windows, and `shuf` on Linux and Windows (busybox provides it on Windows).
 
 ## Making changes
 
-after you have made your changes, if possible locally, run
+After you have made your changes, run the following locally if possible:
 
 ```sh
 task ops
 ```
-which will run the taskfile's `ops` task, helping you catch errors locally
 
-if you have the other optional tools mentioned in the requirements section, run 
-the other quality check tasks to ensure that your changes valid
+This runs the taskfile's `ops` task, which helps you catch errors locally.
 
-after having made all of the changes, commit them to the current active branch you are on (you must NOT commit to the master branch IF you have forked the project, in any other case feel free to use the master branch),
-Before comitting make sure that:
+If you have the other optional tools mentioned in the requirements section, run the other quality check tasks to make sure your changes are valid.
 
-* you ran the local ci checks as mentioned previously
+After making all of the changes, commit them to the current active branch you are on (you must NOT commit to the master branch if you have forked the project, in any other case feel free to use the master branch).
+Before committing, make sure that:
+
+* you ran the local CI checks as mentioned previously
 * you wrote a commit message that is short and uses the `conventional-commits` format
-* that you did not stage build artifacts etc.
-* that you staged the relevant changes for your commit, do not stage and commit any and all changes that you have made at once, make sure to always commit your changes in parts and chunks instead of commiting them as one huge commit
+* you did not stage build artifacts etc.
+* you staged the relevant changes for your commit, do not stage and commit any and all changes that you have made at once, make sure to always commit your changes in parts and chunks instead of committing them as one huge commit
 
-after you commit your changes, push it to your remote.
-then using the github cli (gh), or via the github web interfacte, watch the 
-status of the github actions that will automatically trigger after your push.
-(if you are working from the terminal the github cli (gh) can already do all of 
-that plus more just from the terminal. run `gh help` to see how you can view 
-your actions, a few common commands are gh run watch to watch actions status 
-live, gh run list to see recent actions runs, gh run view to view details for a 
-run and gh workflow run to run a workflow manually)
+After you commit your changes, push them to your remote.
+Then, using the GitHub CLI (gh), or via the GitHub web interface, watch the status of the GitHub Actions that will automatically trigger after your push.
+(If you are working from the terminal, the GitHub CLI (gh) can already do all of that plus more just from the terminal. Run `gh help` to see how you can view your actions. A few common commands are `gh run watch` to watch action status live, `gh run list` to see recent action runs, `gh run view` to view details for a run, and `gh workflow run` to run a workflow manually.)
+
+## Docs
+
+`docs/index.md` is generated from `README.md` by the MkDocs hook. Edit the README, then build the site with:
+
+```sh
+task docs
+```
 
 ## Contributing
 
-if you want to contribute to the project, you can fork the original repo and check out [this guide for making a PR](https://github.com/CHE3MZ/octorun/blob/master/.github/contributing.md) :D
+If you want to contribute to the project, you can fork the original repo and check out [this guide for making a PR](https://github.com/CHE3MZ/octorun/blob/master/.github/contributing.md) :D

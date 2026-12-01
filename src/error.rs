@@ -29,7 +29,10 @@ pub enum Error {
     UnsupportedArchive(String),
 
     /// No GitHub token could be discovered.
-    #[error("no GitHub token found: set GH_TOKEN or GITHUB_TOKEN, or run `gh auth login`")]
+    #[error(
+        "no GitHub token found: set GH_TOKEN/GITHUB_TOKEN for github.com, \
+         GH_ENTERPRISE_TOKEN/GITHUB_ENTERPRISE_TOKEN for other hosts, or run `gh auth login`"
+    )]
     MissingToken,
 
     /// The GitHub API returned an error response.
