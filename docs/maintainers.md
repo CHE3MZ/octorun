@@ -98,4 +98,4 @@ task docs
 
 ## Contributing
 
-If you want to contribute to the project, you can fork the original repo and check out [this guide for making a PR](https://github.com/CHE3MZ/octorun/blob/master/.github/contributing.md) :D
+If you want to contribute to the project, you can fork the original repo and check out [this guide for making a PR](https://raw.githubusercontent.com/CHE3MZ/octorun/master/.github/contributing.md) :D

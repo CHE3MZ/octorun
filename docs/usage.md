@@ -83,7 +83,7 @@
 - name: `-t`, `--token <TOKEN>`
   - context: `global`
   - desc: GitHub API token
-  - notes: defaults to the token found automatically; see [Authentication](https://github.com/CHE3MZ/octorun/blob/master/docs/authentication.md).
+  - notes: defaults to the token found automatically; see [Authentication](https://raw.githubusercontent.com/CHE3MZ/octorun/master/docs/authentication.md).
 - name: `-h`, `--help`
   - context: `global`
   - desc: print help
