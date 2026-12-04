@@ -178,6 +178,10 @@ cloud CI with [github actions](https://github.com/CHE3MZ/octorun/actions), the c
 [coveralls repo](https://coveralls.io/github/CHE3MZ/octorun?branch=master) on coveralls. These sort of stuff help with keeping all of the 
 changes that are made high quality and well tested with every new change. Please refer to the [Maintainer's Guide](https://che3mz.github.io/octorun/maintainers/) for more information.
 
+# Project Status
+
+Currently, the project is in a pretty healthy and complete state. There are no plans for new features at the moment, and any future changes will primarily focus on bug fixes and other maintenance work, should any issues arise.
+
 # License
 
 <img src="assets/notice.png" alt="notice" width="196" />
